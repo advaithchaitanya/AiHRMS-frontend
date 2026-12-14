@@ -1,0 +1,329 @@
+# HRMS Admin Portal: API contract required by the frontend
+
+Purpose: this document lists every endpoint the V4.1 admin portal calls, with the request and response shapes the frontend adapters already implement. The backend team can build against it, and the frontend can switch each feature on by flipping one flag.
+
+**Status (2026-12-14, updated):** `nxt_hrms_backend` now serves the endpoints below, and every frontend flag is `true` except `BRANDING_AVAILABLE` (§8), `STANDARD_LABEL_EDITING_AVAILABLE` and `FILE_FIELD_CREATION_AVAILABLE` (§6.1). A flag that is `false` rejects with `ENDPOINT_UNAVAILABLE` without sending a request, and the UI shows "Not connected yet" or a disabled action with its reason. Nothing is faked.
+
+| Frontend flag | File | Section |
+|---|---|---|
+| `SESSION_AVAILABLE` | `src/auth/session.api.js` | §1 |
+| `DEPARTMENTS_AVAILABLE` | `src/modules/core/departments/departments.api.js` | §4 |
+| `DESIGNATIONS_AVAILABLE` | `src/modules/core/designations/designations.api.js` | §4 |
+| `DEPARTMENT_LOOKUP_AVAILABLE` | `src/shared/domain/organization/organizationLookup.api.js` | §4 |
+| `DESIGNATION_LOOKUP_AVAILABLE` | `src/shared/domain/organization/organizationLookup.api.js` | §4 |
+| `EMPLOYEE_LOOKUP_AVAILABLE` | `src/shared/domain/employee/employeeLookup.api.js` | §5 |
+| `CONFIGURATION_AVAILABLE` | `src/shared/domain/tenant-configuration/tenantConfiguration.api.js` | §6 |
+| `SETUP_AVAILABLE` | `src/modules/core/setup/setup.api.js` | §7 |
+| `BRANDING_AVAILABLE` | `src/app/branding/branding.api.js` | §8 |
+| `DIRECTORY_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §9 |
+| `FIELD_EDITING_AVAILABLE` | `src/modules/core/employee-configuration/fieldConfiguration.api.js` | §6.1 |
+| `STANDARD_LABEL_EDITING_AVAILABLE` | `src/modules/core/employee-configuration/fieldConfiguration.api.js` | §6.1 |
+| `FILE_FIELD_CREATION_AVAILABLE` | `src/modules/core/employee-configuration/fieldConfiguration.api.js` | §6.1 |
+| `EMPLOYEE_CREATION_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §9.1 |
+| `PROFILE_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §10 |
+
+Set a flag to `true` only once the endpoint behind it is deployed and matches this document.
+
+---
+
+## 0. Conventions (from `nxt_hrms_backend/docs/api.md`)
+
+- **Base path:** `/api/v1`. The frontend reads it from `VITE_API_BASE_URL`, and the Vite dev server proxies `/api` to `DEV_API_PROXY_TARGET`.
+- **Wire format:** JSON with snake_case keys. Adapters convert to camelCase, and nothing else in the frontend sees wire keys.
+- **Errors:** `{ "error": { "code", "message", "details"? } }`.
+  - Codes: `VALIDATION_ERROR` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `PAYLOAD_TOO_LARGE` 413, `INTERNAL_ERROR` 500, `SERVICE_UNAVAILABLE` 503.
+  - Additional codes requested by this contract: `INVALID_CREDENTIALS` 401, `RATE_LIMITED` 429, `SETUP_INCOMPLETE` 409.
+- **Field errors:** `details.fields` is `{ "<request_field>": "<human message>" }`. The forms show each message under its field and keep the user's draft.
+- **Auth on every request:** the browser sends the session cookie (`credentials: 'include'`) and the header `X-Requested-With: XMLHttpRequest`.
+  - The backend must reject state-changing requests that lack the header; this is the CSRF check.
+  - The backend must derive the tenant from the session only, never from a request field.
+- **Pagination:** query `page` (1-based) and `page_size` (the server caps it, e.g. at 100). The response is `{ items, total, page, page_size }`.
+  - Sorting is stable, with `id` as the tiebreaker.
+- **Tenant isolation:** every lookup, list, detail and mutation is scoped to the session's tenant. That includes IDs inside request bodies such as parent, department and head.
+  - An ID from another tenant answers exactly like a non-existent ID: 404, or 400 with a field error. It must not reveal that the record exists.
+
+## 1. Session (sign-in, restore, sign-out)
+
+| Action | Method and path | Request | Success | Errors |
+|---|---|---|---|---|
+| Sign in | `POST /auth/login` | `{ email, password }` | 200 + session body, sets cookie | 400 `VALIDATION_ERROR`, 401 `INVALID_CREDENTIALS` (same message for unknown email and wrong password), 403 `FORBIDDEN` (not allowed in the admin portal), 429 `RATE_LIMITED` |
+| Restore | `GET /auth/session` | none | 200 + session body | 401 `UNAUTHORIZED` when signed out (the frontend treats this as "signed out", not as an error) |
+| Sign out | `POST /auth/logout` | none | 204, clears cookie | none (idempotent) |
+
+Session body:
+
+```json
+{
+  "user": { "id": "uuid", "first_name": "…", "middle_name": null, "last_name": "…",
+            "office_email": "…", "photo_url": null, "is_tenant_admin": true },
+  "tenant": { "id": "uuid", "name": "…", "code": "…" }
+}
+```
+
+Agreed session design, which still needs a migration:
+
+- `auth_session` table holding a random opaque token. The database stores only its hash.
+- The token travels in an `HttpOnly; Secure; SameSite=Lax` cookie.
+- Sessions expire server-side and are deleted on logout.
+
+The frontend never stores tokens and never sees the password after submitting it.
+
+## 2. Conflicts with accepted backend decisions (need approval before implementing)
+
+1. **Login identifier.** `docs/decisions.md` accepts login by tenant code and employee code, with `office_email` unique **per tenant**. The approved V4.1 UI signs in with **work email and password**.
+   - Agreed resolution: make `LOWER(office_email)` globally unique, and add `resolve_login_tenant_id(email)`, a SECURITY DEFINER function returning only the tenant id.
+   - This reverses an accepted decision and needs a migration plus sign-off.
+2. **Designation ↔ department.** `decisions.md` removed `designation.department_id` ("designations are company-wide"). The V4.1 UI and the master prompt show an *optional* associated department.
+   - Agreed resolution: re-add a nullable `designation.department_id` with a composite FK `(tenant_id, department_id)`.
+   - Until it exists, the backend may omit `department` from responses; the frontend then shows "Unassigned".
+3. **Branding and setup state** have no tables. Both need schema additions (§7, §8) that are deferred and not approved.
+4. **Custom decimal slots.** `custom_decimal_field_1..3` exist in the schema but are not one of the nine approved configurable types. The configuration endpoint must not offer them until a type is approved.
+
+## 3. Department head nullability
+
+`department.head_of_department_id` is nullable (verified in `0002_v1_schema.sql`). The UI shows "Not assigned" when it is null.
+
+## 4. Departments, designations and the department lookup
+
+### Departments
+
+| Action | Method and path | Request | Success |
+|---|---|---|---|
+| List or search | `GET /core/departments?search=&page=&page_size=` | `search` matches name or description, case-insensitive | `{ items: Department[], total, page, page_size }` sorted by name |
+| Create | `POST /core/departments` | `{ name, description, parent_department_id, head_of_department_id? }` | 201 `Department` |
+| Update | `PATCH /core/departments/:id` | the same fields; any field may be omitted | 200 `Department` |
+
+```json
+Department = { "id", "name", "description": null,
+  "parent_department": { "id", "name" } | null,
+  "head_of_department": { "id", "first_name", "middle_name", "last_name", "employee_code" } | null }
+```
+
+Validation:
+
+- `name` is required: trimmed, 1–255 characters, unique per tenant case-insensitively (409 `CONFLICT` with `details.fields.name`).
+- `parent_department_id` must be a department of the same tenant. It must not be the department itself or any of its descendants; violations return 400 with `details.fields.parent_department_id`.
+- `head_of_department_id` must be an employee of the same tenant.
+
+No DELETE endpoint.
+
+### Designations
+
+| Action | Method and path | Request | Success |
+|---|---|---|---|
+| List or search | `GET /core/designations?search=&page=&page_size=` | as for departments | `{ items: Designation[], total, page, page_size }` |
+| Create | `POST /core/designations` | `{ name, description, department_id }` | 201 `Designation` |
+| Update | `PATCH /core/designations/:id` | same | 200 `Designation` |
+
+`Designation = { "id", "name", "description", "department": { "id", "name" } | null }`. `department_id` requires the schema change in §2.2. No DELETE endpoint.
+
+### Department lookup (shared by both forms and future Onboarding)
+
+`GET /core/lookups/departments` returns `{ items: [{ id, name, parent_department_id }] }`, holding every department of the tenant sorted by name. The parent picker uses `parent_department_id` to hide descendants.
+
+### Designation lookup (Add employee)
+
+`GET /core/lookups/designations` returns `{ items: [{ id, name, department_id }] }`, holding every designation of the tenant sorted by name.
+
+- `department_id` is null for a designation that fits any department (requires §2.2).
+- The Add employee form shows only designations whose `department_id` is null or equals the chosen department, and clears an incompatible choice when the department changes.
+
+## 5. Employee lookup
+
+`GET /core/employees/lookup?search=&limit=` returns `{ items: [{ id, first_name, middle_name, last_name, employee_code }] }`.
+
+- `search` matches the full name (including middle name) or the code.
+- `limit` is capped at 50.
+- The response carries no other personal data.
+
+It is used for department heads, managers and custom employee references.
+
+## 6. Tenant configuration (field metadata)
+
+`GET /core/configuration`:
+
+```json
+{
+  "employee_fields": [FieldDefinition],
+  "employee_capacity": [{ "type": "TEXT", "used": 1, "total": 3 }],
+  "collection_categories": [{
+    "id", "key", "label",
+    "fields": [FieldDefinition],
+    "capacity": [{ "type", "used", "total" }]
+  }]
+}
+
+FieldDefinition = {
+  "id": "stable definition id",
+  "field_key": "verified storage or API key (not shown in the UI)",
+  "label": "configured label",
+  "default_label": "standard label, standard fields only",
+  "kind": "standard | custom | relationship",
+  "type": "TEXT | DATE | DATE_TIME | TIME | FILE_UPLOAD | DROP_DOWN | MULTI_SELECT | PHONE_NUMBER | EMAIL (relationship: EMPLOYEE | DEPARTMENT | DESIGNATION)",
+  "options": [{ "key", "label", "is_active" }],
+  "file_upload_config": { "mode": "SINGLE | MULTI", "allowed_types": [], "max_file_size_bytes", "max_total_size_bytes" } | null
+}
+```
+
+- **Options:** they follow the stored `[{key, label, is_active}]` format. The frontend keeps the `key` as the canonical value.
+- **Unknown types:** shown as "Unsupported type", never guessed. Entries missing `id` or `label` are dropped, and the screen warns the user.
+- **Empty configuration:** a tenant with no custom fields or no categories returns empty arrays, not 404.
+
+### 6.1 Field and category editing
+
+These use the backend's general API, not `/core`: camelCase bodies, responses wrapped in `{ data }`, and validation errors as `details: [{ path, message }]`. The adapter maps errors to form fields and reloads `GET /core/configuration` after every save.
+
+| Action | Method and path | Body |
+|---|---|---|
+| Add custom employee field | `POST /employee-fields` | `{ type, label, options?, fileUploadConfig? }` |
+| Rename a standard field (**backend gap**, below) | `PATCH /employee-fields/{standard key}` | `{ label }` |
+| Edit custom employee field | `PATCH /employee-fields/{field}` | `{ label, options?, acknowledgeExistingData? }` |
+| Add collection category | `POST /collection-categories` | `{ key, label }` |
+| Add collection field | `POST /collection-categories/{categoryId}/fields` | `{ type, label, options?, fileUploadConfig? }` |
+| Edit collection field | `PATCH /collection-categories/{categoryId}/fields/{field}` | `{ label, options?, acknowledgeExistingData? }` |
+
+- **Identifiers:** `{field}` is the slot name, which equals the configuration's field `id`. `{categoryId}` is the category `id`.
+- **Types:**
+  - Employee fields: TEXT, DATE, DATE_TIME, TIME, DROP_DOWN, MULTI_SELECT, PHONE_NUMBER, EMAIL, EMPLOYEE. Collection fields: the same without EMPLOYEE.
+  - Both lists also offer FILE_UPLOAD, but saving one is gated (backend gap below). DECIMAL isn't an approved type.
+  - The type is fixed once a field exists. The UI offers only types with a free slot (`used < total`).
+- **Options** (DROP_DOWN and MULTI_SELECT): `[{ key?, label, isActive }]`, 1–100 entries, at least one active, active labels unique.
+  - New options are sent without a key, and the server derives one.
+  - An edit must resend every existing option with its key. Options are never removed: `isActive: false` deactivates one.
+- **Labels:** 1–255 characters. Employee field labels must be unique across standard and custom fields; collection field labels within their category; category names among categories. A clash returns 409 `NAME_TAKEN`.
+- **Category key:** `^[A-Z][A-Z0-9_]{0,99}$`. It can't be changed and is never reused, even after archiving: 409 `KEY_TAKEN`. The UI suggests one from the name.
+- **Other errors:**
+  - 409 `NO_FREE_SLOT` is shown under the type.
+  - 409 `EXISTING_DATA_ACK_REQUIRED` (`details: { affectedCount, labelChanged, changedOptionsInUse }`): the UI explains the impact and resends with `acknowledgeExistingData: true` only after the admin confirms.
+- **Not used yet:** archive, restore, clear, versions, category rename.
+
+**Backend gap: standard field labels.** The V4.1 design lets admins rename standard fields (for example "Last name" → "Surname"). The Edit standard field drawer is built: it shows the fixed field name and type, the display label and a live preview, and its Save is disabled with the reason. The backend keeps the labels fixed (`PATCH /employee-fields/{standard key}` → 403 `STANDARD_FIELD_READ_ONLY`). Needed:
+- `PATCH /employee-fields/{standard key}` accepts `{ label }` only (any other key → 400) and stores a tenant-level display label. `default_label` stays the built-in name.
+- The same label rules as custom fields: 1–255 characters, unique across standard and custom fields (409 `NAME_TAKEN`). Response `200 { data: field }`.
+- `GET /core/configuration` returns the tenant's label in `label`.
+- Then set `STANDARD_LABEL_EDITING_AVAILABLE = true`.
+
+**Backend gap: file upload fields.** The V4.1 editor offers File upload for custom and collection fields, with upload type, allowed file types, size limits and a live preview. Save is disabled with the reason, because the backend rejects the type (`creatableTypes` drops FILE_UPLOAD → 400) and has no file storage. Needed:
+- `POST /employee-fields` and `POST /collection-categories/{categoryId}/fields` accept `type: "FILE_UPLOAD"` with `fileUploadConfig: { mode: "SINGLE" | "MULTI", allowedTypes: ("PDF" | "JPEG" | "PNG")[], maxFileSizeBytes, maxTotalSizeBytes }`.
+  - `allowedTypes` has at least one entry. Both sizes are positive whole numbers, and `maxTotalSizeBytes ≥ maxFileSizeBytes`. The frontend sends `maxTotalSizeBytes = maxFileSizeBytes` in SINGLE mode.
+  - Validation errors use paths under `fileUploadConfig` (they appear under the type). A full FILE_UPLOAD slot → 409 `NO_FREE_SLOT`.
+- The config is stored as `file_upload_config` (snake_case keys, as §6 already reads) and returned by `GET /core/configuration`. It can't be changed after creation; the editor shows it read-only.
+- Storing employee files (upload, download, preview) is a separate, still-unspecified feature (§11). Defining a field doesn't need it.
+- Then set `FILE_FIELD_CREATION_AVAILABLE = true`.
+
+## 7. Setup progress (needs a schema addition)
+
+| Action | Method and path | Success |
+|---|---|---|
+| Read | `GET /core/setup` | `{ "completed_at": null, "tasks": [{ "key", "reviewed_at": null }] }` |
+| Mark a task reviewed | `PATCH /core/setup/tasks/:task` with body `{ "reviewed": true }` | 200 with the same shape |
+| Finish | `POST /core/setup/complete` | 200 with the same shape; 409 `CONFLICT` if any task is unreviewed |
+
+- Task keys are `departments`, `designations`, `employee_fields` and `collection_fields`.
+- State is per tenant, not per administrator.
+- Setup stays accessible after completion.
+
+## 8. Branding (deferred, needs a schema addition and file storage)
+
+- `GET /tenant/branding` returns `{ logo_url, banner_url }`, each a short-lived URL or null.
+- Upload, replace and remove use `PATCH /tenant/branding` (multipart). The server validates the image:
+  - type: PNG, JPEG or WebP
+  - maximum size: 5 MB
+  - recommended dimensions (guidance only): logo 512×512, banner 1600×400
+
+Until this exists, Home shows a neutral banner and a building icon, and **Edit branding** is disabled with the reason.
+
+## 9. Employee directory
+
+`POST /core/employees/search`:
+
+```json
+request  { "search": "", "sort": { "field": "name", "direction": "asc" }, "page": 1, "page_size": 25 }
+response { "items": [{ "id", "first_name", "middle_name", "last_name", "employee_code", "photo_url",
+                       "department": { "id", "name" } | null, "designation": { "id", "name" } | null }],
+           "total", "page", "page_size" }
+```
+
+- Search matches the full name or the code. Filtering, sorting and pagination run on the server; the frontend never downloads the whole table.
+- If a page is out of range, the response returns an empty `items` with the real `total`, and the UI steps back to the last page.
+- Filters, column selection and export use a request extension that will be specified together with the backend filter allowlist.
+
+### 9.1 Create employee
+
+**Backend blocker.** Creation needs an authenticated tenant administrator (§1). No session exists yet, so there is nothing to authorize the request or to derive the tenant from. The endpoint must not ship before §1. Until then, Add employee stays disabled with its reason, and nothing is sent.
+
+`POST /core/employees`:
+
+```json
+request  { "first_name", "middle_name": null, "last_name", "employee_code", "office_email",
+           "department_id", "designation_id", "password" }
+response 201 { "id", "first_name", "middle_name", "last_name", "employee_code", "photo_url": null,
+               "department": { "id", "name" }, "designation": { "id", "name" } }
+```
+
+Rules the backend must enforce (the frontend checks the same things first, but cannot be relied on):
+
+- **Authorization:** the caller is a tenant administrator, 403 otherwise. The tenant comes from the session only.
+- **Setup:** setup is complete (§7), otherwise 409 `SETUP_INCOMPLETE`. The UI enables the button only when `completed_at` is set.
+- **Names and code:**
+  - `first_name`, `last_name` and `employee_code` are required and trimmed, at most 100 characters (`varchar(100)`); `middle_name` is optional.
+  - `employee_code` is unique per tenant, case-insensitively: 409 `CONFLICT` with `details.fields.employee_code`.
+- **Email:** `office_email` is required, a valid address, at most 254 characters. It must be unique (409 `CONFLICT` with `details.fields.office_email`). The scope depends on §2.1: global if email sign-in is approved, otherwise per tenant.
+- **Department and designation:**
+  - Both are required and must belong to the session's tenant; IDs from other tenants answer like unknown IDs (400 with a field error).
+  - The designation's department must be null or equal `department_id`, otherwise 400 with `details.fields.designation_id`.
+- **Password:**
+  - At least 12 characters and at most 72 bytes (bcrypt's limit), with no leading or trailing spaces, and not equal to the email or code.
+  - It is hashed with the existing `src/utils/password.js` (bcrypt, cost from `BCRYPT_ROUNDS`) into `employee.password_hash`.
+  - It is never stored in plain text, logged (including request logging and error reports) or returned.
+- **Atomicity:** the employee and its credentials are a single `employee` row, so creation is one INSERT in one transaction. Nothing partial is ever visible.
+- **No side records:** creation creates no collection records and no custom field values. Those fields read as empty.
+
+The frontend maps `details.fields` keys to the form fields, keeps the draft on any failure, and shows success only after the 201.
+
+## 10. Employee profile
+
+`GET /core/employees/:id`:
+
+```json
+{ "id", "first_name", "middle_name", "last_name", "employee_code", "office_email", "photo_url",
+  "department": { "id", "name" } | null, "designation": { "id", "name" } | null,
+  "manager": { "id", "first_name", "middle_name", "last_name", "employee_code" } | null,
+  "values": { "<field definition id>": <encoded value> },
+  "collections": [{ "category_id", "records": [{ "id", "values": { "<field definition id>": <encoded value> } }] }] }
+```
+
+- **404 rule:** an employee who doesn't exist or belongs to another tenant answers 404.
+- **Values:**
+  - `values` holds only fields the caller may see. A missing key means "not provided".
+  - Identity fields (names, code, email, department, designation, manager) may be omitted from `values`, since they are already at the top level.
+- **Value encoding:**
+
+  | Type | Encoding |
+  |---|---|
+  | TEXT, EMAIL, PHONE_NUMBER | string |
+  | DATE | `YYYY-MM-DD` |
+  | DATE_TIME | ISO 8601 with offset |
+  | TIME | `HH:MM` |
+  | DROP_DOWN | option key |
+  | MULTI_SELECT | array of option keys |
+  | FILE_UPLOAD | `{ id, name, size_bytes }`, or an array of them in MULTI mode |
+  | EMPLOYEE reference | the §5 reference shape |
+  | DEPARTMENT and DESIGNATION references | `{ id, name }` |
+
+- **Unknown values:** option keys that no longer exist are shown with "(no longer an option)".
+- **Collections:** a category with no records may be omitted or sent with an empty `records`.
+
+The Profile view and the Table view (`?view=table`) both read this one response together with §6.
+
+## 11. Not yet specified (frontend screens deferred)
+
+The following V4.1 capabilities have no contract yet, and their screens are not built:
+
+- employee editing and bulk import
+- document preview and download
+- export (PDF, XLSX, CSV ZIP)
+- directory filters and column customization
+- standard field label editing (§6.1)
+
+Each needs its backend design agreed before the frontend adapter is written.

@@ -1,0 +1,68 @@
+/**
+ * Purpose: Single source of truth for the approved V4.1 visual tokens (colours, font, layout
+ * sizes), exposed to Tailwind v4 as theme utilities such as bg-primary or text-ink-2.
+ */
+
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Brand and interaction */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-pressed: #1e40af;
+  --color-primary-soft: #dbeafe; /* avatars, active primary nav */
+  --color-selected: #eff6ff;
+  --color-selected-border: #bfdbfe;
+
+  /* Surfaces and lines */
+  --color-surface: #ffffff;
+  --color-canvas: #f8fafc;
+  --color-surface-2: #f1f5f9; /* secondary surface */
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
+  --color-field: #dce1e9; /* form control and secondary button borders */
+  --color-focus: #60a5fa; /* focus ring */
+  --color-line-soft: #edf0f4; /* dividers inside the primary sidebar and cards */
+  --color-hover: #eef2f7; /* sidebar item hover */
+  --color-surface-hover: #fcfdff; /* card hover */
+  --color-primary-muted: #93c5fd; /* hovered/checked card border */
+  --color-banner: #eaf2fc; /* neutral company banner placeholder */
+
+  /* Text. ink-3 (#94a3b8) is for icons and placeholders only: too low-contrast for small text. */
+  --color-ink: #0f172a;
+  --color-ink-body: #334155;
+  --color-ink-2: #64748b; /* secondary text: 4.76:1 on white */
+  --color-ink-3: #94a3b8;
+
+  /* Status. The base tones are for icons and borders; the -strong tones meet 4.5:1 for small text. */
+  --color-success: #16a34a;
+  --color-success-strong: #15803d;
+  --color-success-soft: #f0fdf4;
+  --color-warning: #d97706;
+  --color-warning-strong: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-error: #dc2626;
+  --color-error-strong: #b91c1c;
+  --color-error-soft: #fef2f2;
+
+  /* Restrained shadows (V4.1). */
+  --shadow-header: 0 1px 0 #0f172a03;
+  --shadow-logo: 0 3px 8px #0f172a0a;
+  --shadow-drawer: -10px 0 35px #0f172a18;
+  --shadow-overlay: 0 10px 40px #0f172a30;
+  --shadow-toast: 0 4px 16px #0f172a30;
+
+  /* Motion */
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-appear: appear 160ms ease-out;
+  --animate-slide-in: slide-in 230ms ease-out;
+}
+
+/* Layout sizes from the V4.1 prototype, used as w-(--sidebar-width) etc. */
+:root {
+  --sidebar-width: 216px;
+  --sidebar-collapsed-width: 72px;
+  --setup-sidebar-width: 232px;
+  --header-height: 64px;
+  --banner-height: 200px;
+}
