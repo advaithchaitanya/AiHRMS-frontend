@@ -44,7 +44,8 @@ No lint or test scripts exist yet.
 - **Home:** company card, greeting and quick access.
 - **Setup:**
   - the overview
-  - departments and designations: search, table, and add/edit drawers that confirm before discarding changes
+  - organization details, read-only
+  - departments and designations: search, pages, add/edit drawers that confirm before discarding changes, archive (choosing where employees and sub-departments go) and restore. Departments also have a tree view and a head of department.
   - employee fields: an Edit standard field drawer for display labels, plus adding and editing custom fields
   - collection fields: adding categories, and adding and editing their fields
   - both field editors offer File upload, with upload type, file types, size limits and a live preview

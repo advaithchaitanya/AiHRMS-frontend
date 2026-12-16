@@ -7,6 +7,7 @@ Purpose: this document lists every endpoint the V4.1 admin portal calls, with th
 | Frontend flag | File | Section |
 |---|---|---|
 | `SESSION_AVAILABLE` | `src/auth/session.api.js` | §1 |
+| `ORGANIZATION_AVAILABLE` | `src/modules/core/organization/organization.api.js` | §4 |
 | `DEPARTMENTS_AVAILABLE` | `src/modules/core/departments/departments.api.js` | §4 |
 | `DESIGNATIONS_AVAILABLE` | `src/modules/core/designations/designations.api.js` | §4 |
 | `DEPARTMENT_LOOKUP_AVAILABLE` | `src/shared/domain/organization/organizationLookup.api.js` | §4 |
@@ -80,7 +81,13 @@ Session body:
 
 `department.head_of_department_id` is nullable (verified in `0002_v1_schema.sql`). The UI shows "Not assigned" when it is null.
 
-## 4. Departments, designations and the department lookup
+## 4. Organization, departments, designations and the lookups
+
+Routes without `/core` are the backend's general API: camelCase, the result in `{ data }` (lists add `meta: { page, pageSize, total }`), and field errors as `details: [{ path, message }]`.
+
+### Organization details
+
+`GET /organisation` returns `{ data: { id, name, code, status, createdAt } }`, with `status` `ACTIVE` or `SUSPENDED`. Read-only: there is no route to change it yet.
 
 ### Departments
 
@@ -100,7 +107,22 @@ Validation:
 
 - `name` is required: trimmed, 1–255 characters, unique per tenant case-insensitively (409 `CONFLICT` with `details.fields.name`).
 - `parent_department_id` must be a department of the same tenant. It must not be the department itself or any of its descendants; violations return 400 with `details.fields.parent_department_id`.
-- `head_of_department_id` must be an employee of the same tenant.
+- `description` is at most 2,000 characters.
+- `head_of_department_id` must be an ACTIVE employee of the same tenant.
+- There is no `revision` here. An edit sends only the values that were changed, so it doesn't undo someone else's change to another value. Editing a department that was archived meanwhile is 409 `CONFLICT` without fields: the form keeps what was typed and offers to reload.
+
+| Action | Method and path | Answer |
+|---|---|---|
+| Tree | `GET /departments/tree` | `{ data: [{ id, name, parentDepartmentId, archived }] }`, every active department by name, not paged |
+| One department | `GET /departments/:id` | `{ data: Department }`, for editing from the tree |
+| Archived | `GET /departments?archived=true&q=&page=&pageSize=` | archived only, with `archivedAt` and `archivedBy: { id, code, name }` |
+| Check before archiving | `POST /departments/:id/archive?preview=true` | changes nothing: `{ data: { allowed, blockers: [{ code, message, details }], effects } }` |
+| Archive | `POST /departments/:id/archive` | `{ reassignChildDepartmentsTo?, reassignEmployeesTo? }` |
+| Restore | `POST /departments/:id/restore` | `{ data: { department, headCleared } }` |
+
+- **Archive:** sub-departments and ACTIVE employees must go somewhere first: an id moves them, `null` leaves them without one, and a missing key while there are some is 409 `HAS_ACTIVE_DEPENDANTS`. Its `details` hold `childDepartments` and `employees`, each `{ total, items }` with at most 50 items. Sub-departments can't move under one of themselves.
+- **If something changed in between** (409 or 400), the drawer checks again and keeps the choices that are still possible.
+- **Restore** is 409 `NAME_TAKEN` when an active department has the name, `ARCHIVED_REFERENCE` when the parent is archived, and `NOT_ARCHIVED` when it was already restored. A head who is no longer active is removed and returned in `headCleared`.
 
 No DELETE endpoint.
 
@@ -112,7 +134,9 @@ No DELETE endpoint.
 | Create | `POST /core/designations` | `{ name, description, department_id }` | 201 `Designation` |
 | Update | `PATCH /core/designations/:id` | same | 200 `Designation` |
 
-`Designation = { "id", "name", "description", "department": { "id", "name" } | null }`. `department_id` requires the schema change in §2.2. No DELETE endpoint.
+`Designation = { "id", "name", "description", "department": { "id", "name" } | null }`. A designation without a department fits any department. No DELETE endpoint.
+
+The archived list, the check, archive and restore work as for departments, under `/designations`. Only employees can be moved (`reassignEmployeesTo`), and restore can only fail with `NAME_TAKEN` or `NOT_ARCHIVED`.
 
 ### Department lookup (shared by both forms and future Onboarding)
 
@@ -122,7 +146,7 @@ No DELETE endpoint.
 
 `GET /core/lookups/designations` returns `{ items: [{ id, name, department_id }] }`, holding every designation of the tenant sorted by name.
 
-- `department_id` is null for a designation that fits any department (requires §2.2).
+- `department_id` is null for a designation that fits any department.
 - The Add employee form shows only designations whose `department_id` is null or equals the chosen department, and clears an incompatible choice when the department changes.
 
 ## 5. Employee lookup
@@ -130,6 +154,7 @@ No DELETE endpoint.
 `GET /core/employees/lookup?search=&limit=` returns `{ items: [{ id, first_name, middle_name, last_name, employee_code }] }`.
 
 - `search` matches the full name (including middle name) or the code.
+- Only ACTIVE employees are returned.
 - `limit` is capped at 50.
 - The response carries no other personal data.
 

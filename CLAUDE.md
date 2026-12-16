@@ -47,13 +47,16 @@ src/shared/ui/                generic primitives: buttons, inputs, layout, navig
                               (Drawer, Modal, ConfirmDialog with focus trap), data-display, feedback
 src/shared/domain/            shared read contracts: tenant-configuration (api + normalizer),
                               fields/constants/fieldTypes, organization + employee lookups
-src/shared/hooks/             useApiQuery (abortable query), useDebounce, useLocalStorage, useUnsavedChanges
-src/modules/core/             paths.js, navigation.js, routes.jsx, setup/, departments/, designations/,
+src/shared/hooks/             useApiQuery (abortable query), usePagedQuery (lists in pages), useDebounce, useLocalStorage, useUnsavedChanges
+src/modules/core/             paths.js, navigation.js, routes.jsx, setup/, organization/, departments/, designations/,
+                              components/ (ArchiveDrawer, RestoreDialog, SaveError, recordColumns),
                               employee-configuration/ (tabs + employee-fields/ + collection-fields/),
                               employees/ (directory, creation/, profile/, utils/)
 src/modules/Onboarding/       intentionally empty
 docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVAILABLE flag
 ```
+- **Edits** send only what changed. A 409 without a field keeps the form and offers to reload (`isStale`, `SaveError`).
+- **Archiving** always asks the server first (`?preview=true`) what still depends on the record (`ArchiveDrawer`).
 - **Dependency direction:**
   - `app` → `modules/core` → `shared`. `shared/ui` never imports `shared/domain`, and `shared` never imports `modules`.
   - Only Core is registered in `moduleRegistry.js`.
@@ -67,7 +70,7 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
   - Login: work email + password, validation, no double submit. Session expiry, change password and forced change of a temporary password.
   - Protected shell: collapsible primary sidebar; Setup sidebar shown only under `/setup`, which becomes a select on small screens.
   - Home: company card, greeting, quick access.
-  - Setup overview, departments, designations (search, table, add/edit drawers with dirty-close confirmation), employee and collection field read views, and the employee directory (search, pagination).
+  - Setup overview, organization details (read-only), departments and designations (search, pages, add/edit drawers with dirty-close confirmation, archive with reassignment, restore, archived view; departments also have a tree and an employee picker for the head), employee and collection field read views, and the employee directory (search, pagination).
   - Add employee (`modules/core/employees/creation/`): drawer with tenant-configured labels, department and designation lookups with compatibility filtering, and a password field. It is enabled only when `EMPLOYEE_CREATION_AVAILABLE` is true and setup is complete. The password is sent once and never kept.
   - Field editors (`employee-configuration/components/`, adapter `fieldConfiguration.api.js`): add and edit custom employee fields, add collection categories, add and edit collection fields. They include options, file upload settings (single/multiple, file types, size limits), a live preview, free-slot types and confirmation when existing values are affected. Standard fields open an Edit standard field drawer for the display label.
     - Two of these save actions are gated by backend gaps (contract §6.1): `STANDARD_LABEL_EDITING_AVAILABLE` (renaming standard fields) and `FILE_FIELD_CREATION_AVAILABLE` (creating file upload fields). Their forms work, and Save is disabled with the reason.
@@ -75,7 +78,7 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
   - Every `*_AVAILABLE` flag is true except branding, standard label editing and file field creation.
 - **Deferred:**
   - Employee editing and bulk import, documents, export, directory filters and columns.
-  - Saving standard field labels and file upload fields (backend gaps), storing employee files, field archive/restore/clear, category rename, the branding editor, and the employee lookup picker for department heads.
+  - Saving standard field labels and file upload fields (backend gaps), storing employee files, field archive/restore/clear, category rename, and the branding editor.
   - A route-level unsaved-changes blocker for full pages (`useUnsavedChanges` is ready).
   - Tests and linting (no test runner or ESLint is installed).
 - **Waiting on the backend:** branding, directory filters and custom columns, editing organisation details, and renaming standard fields.

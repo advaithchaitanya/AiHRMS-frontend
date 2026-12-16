@@ -1,26 +1,30 @@
 /**
  * Purpose: Add/edit department drawer: name, description, optional parent department (excluding
- * itself and its descendants so no cycle can be chosen) and head of department. Keeps the draft
- * and shows server field errors when saving fails; reports success only after the server confirms.
+ * itself and its descendants so no cycle can be chosen) and head of department, an active employee.
+ * Editing sends only what changed. Keeps the draft and shows server field errors when saving fails;
+ * reports success only after the server confirms.
  */
 import { useState } from 'react'
 import { isUnavailable } from '../../../shared/api/apiError.js'
-import { EMPLOYEE_LOOKUP_AVAILABLE } from '../../../shared/domain/employee/employeeLookup.api.js'
+import { EmployeePicker } from '../../../shared/domain/employee/components/EmployeePicker.jsx'
 import { collectDescendantIds, lookupDepartments } from '../../../shared/domain/organization/organizationLookup.api.js'
 import { useApiQuery } from '../../../shared/hooks/useApiQuery.js'
 import { Drawer } from '../../../shared/ui/overlays/Drawer.jsx'
 import { Input } from '../../../shared/ui/inputs/Input.jsx'
 import { Select } from '../../../shared/ui/inputs/Select.jsx'
 import { Textarea } from '../../../shared/ui/inputs/Textarea.jsx'
-import { formatPersonName } from '../../../shared/utils/getInitials.js'
+import { SaveError } from '../components/SaveError.jsx'
 import { createDepartment, DEPARTMENT_LIMITS, updateDepartment } from './departments.api.js'
 
 function initialValues(department) {
-  return { name: department?.name ?? '', description: department?.description ?? '', parentId: department?.parent?.id ?? '' }
+  return { name: department?.name ?? '', description: department?.description ?? '', parentId: department?.parent?.id ?? '', head: department?.head ?? null }
 }
 
-/** @param {{ department: object|null, onClose: () => void, onSaved: (department: object) => void }} props */
-export function DepartmentForm({ department, onClose, onSaved }) {
+/** What is sent: text trimmed, empty = null. */
+const toRequest = (values) => ({ name: values.name.trim(), description: values.description.trim() || null, parentId: values.parentId || null, headId: values.head?.id ?? null })
+
+/** @param {{ department: object|null, onClose: () => void, onReload: () => void, onSaved: (department: object, editing: boolean) => void }} props */
+export function DepartmentForm({ department, onClose, onReload, onSaved }) {
   const editing = Boolean(department)
   const [initial] = useState(() => initialValues(department))
   const [values, setValues] = useState(initial)
@@ -47,28 +51,31 @@ export function DepartmentForm({ department, onClose, onSaved }) {
   async function handleSubmit(event) {
     event.preventDefault()
     if (submitting) return
-    const name = values.name.trim()
+    const request = toRequest(values)
     const nextErrors = {}
-    if (!name) nextErrors.name = 'Enter a department name.'
-    else if (name.length > DEPARTMENT_LIMITS.name) nextErrors.name = `Use at most ${DEPARTMENT_LIMITS.name} characters.`
+    if (!request.name) nextErrors.name = 'Enter a department name.'
     setErrors(nextErrors)
     setFormError(null)
     if (Object.keys(nextErrors).length) return
 
+    const before = toRequest(initial)
+    const changes = Object.fromEntries(Object.entries(request).filter(([key, value]) => !editing || value !== before[key]))
+    if (Object.keys(changes).length === 0) {
+      onClose() // nothing to save
+      return
+    }
+
     setSubmitting(true)
-    const payload = { name, description: values.description.trim() || null, parentId: values.parentId || null }
     try {
-      const saved = editing ? await updateDepartment(department.id, payload) : await createDepartment(payload)
+      const saved = editing ? await updateDepartment(department.id, changes) : await createDepartment(changes)
       onSaved(saved, editing)
     } catch (error) {
       const fields = error?.fieldErrors ?? {}
-      setErrors({ name: fields.name, description: fields.description, parentId: fields.parent_department_id })
-      setFormError(error?.message || "The department couldn't be saved. Try again.")
+      setErrors({ name: fields.name, description: fields.description, parentId: fields.parent_department_id, head: fields.head_of_department_id })
+      setFormError(error)
       setSubmitting(false)
     }
   }
-
-  const headName = department?.head ? `${formatPersonName(department.head)}${department.head.code ? ` (${department.head.code})` : ''}` : ''
 
   return (
     <Drawer
@@ -79,10 +86,10 @@ export function DepartmentForm({ department, onClose, onSaved }) {
       onSubmit={handleSubmit}
       submitting={submitting}
       dirty={dirty}
-      error={formError}
+      error={formError && <SaveError error={formError} onReload={onReload} />}
     >
       <Input label="Department name" required value={values.name} onChange={set('name')} maxLength={DEPARTMENT_LIMITS.name} placeholder="e.g. Engineering" error={errors.name} data-autofocus />
-      <Textarea label="Description" value={values.description} onChange={set('description')} placeholder="Enter description" error={errors.description} />
+      <Textarea label="Description" value={values.description} onChange={set('description')} maxLength={DEPARTMENT_LIMITS.description} placeholder="Enter description" error={errors.description} />
       <Select
         label="Parent department"
         value={values.parentId}
@@ -93,12 +100,12 @@ export function DepartmentForm({ department, onClose, onSaved }) {
         help={parentHelp}
         error={errors.parentId}
       />
-      <Input
+      <EmployeePicker
         label="Head of department"
-        disabled
-        value={headName}
-        placeholder={EMPLOYEE_LOOKUP_AVAILABLE ? 'Search employees' : 'Not assigned'}
-        help={EMPLOYEE_LOOKUP_AVAILABLE ? undefined : "Employees can't be looked up yet, so the head of department can't be changed here."}
+        value={values.head}
+        onChange={(head) => setValues((current) => ({ ...current, head }))}
+        help="Optional. Only active employees can be chosen."
+        error={errors.head}
       />
     </Drawer>
   )

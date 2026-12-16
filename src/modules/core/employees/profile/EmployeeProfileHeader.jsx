@@ -7,7 +7,7 @@ import { Download, LayoutList, Table2 } from 'lucide-react'
 import { EmployeeReferenceCard } from '../../../../shared/domain/employee/components/EmployeeReferenceCard.jsx'
 import { Button } from '../../../../shared/ui/buttons/Button.jsx'
 import { Avatar } from '../../../../shared/ui/data-display/Avatar.jsx'
-import { cx } from '../../../../shared/utils/cx.js'
+import { ViewSwitch } from '../../../../shared/ui/navigation/ViewSwitch.jsx'
 import { formatPersonName, getInitials } from '../../../../shared/utils/getInitials.js'
 import { employeeProfilePath } from '../../paths.js'
 
@@ -35,23 +35,7 @@ export function EmployeeProfileHeader({ profile, view, onViewChange }) {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
-        <div role="group" aria-label="Profile layout" className="inline-flex rounded-lg border border-line bg-canvas p-[3px]">
-          {VIEWS.map(({ value, label, icon: Icon }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view === value}
-              onClick={() => onViewChange(value)}
-              className={cx(
-                'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors duration-150',
-                view === value ? 'bg-surface text-primary-hover shadow-sm' : 'text-ink-2 hover:text-ink',
-              )}
-            >
-              <Icon aria-hidden="true" size={15} />
-              {label}
-            </button>
-          ))}
-        </div>
+        <ViewSwitch label="Profile layout" views={VIEWS} value={view} onChange={onViewChange} />
         <Button icon={Download} disabled title="Export isn't available in this version.">
           Export
         </Button>

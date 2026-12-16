@@ -13,7 +13,7 @@ import { useDialogFocus } from './useDialogFocus.js'
 
 /**
  * @param {{ title: string, description?: string, onClose: () => void, onSubmit: (e: Event) => void,
- *           submitLabel?: string, submitting?: boolean, submitDisabled?: boolean, dirty?: boolean, error?: string,
+ *           submitLabel?: string, submitting?: boolean, submitDisabled?: boolean, dirty?: boolean, error?: import('react').ReactNode,
  *           children: import('react').ReactNode }} props
  */
 export function Drawer({ title, description, onClose, onSubmit, submitLabel = 'Save changes', submitting = false, submitDisabled = false, dirty = false, error, children }) {

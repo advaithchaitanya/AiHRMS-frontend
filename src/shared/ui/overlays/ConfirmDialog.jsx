@@ -1,18 +1,26 @@
 /**
  * Purpose: Confirmation prompt built on Modal, e.g. "Discard unsaved changes?". The cancel
- * button receives initial focus so Enter never confirms a destructive choice by accident.
+ * button receives initial focus so Enter never confirms a destructive choice by accident. `loading`
+ * and `error` are for a confirmation that waits for the server.
  */
 import { Button } from '../buttons/Button.jsx'
+import { cx } from '../../utils/cx.js'
+import { FormAlert } from '../feedback/FormAlert.jsx'
 import { Modal } from './Modal.jsx'
 
-export function ConfirmDialog({ title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel', tone = 'primary', onConfirm, onCancel }) {
+export function ConfirmDialog({ title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel', tone = 'primary', loading = false, error, onConfirm, onCancel }) {
   return (
-    <Modal title={title} description={description} onClose={onCancel} role="alertdialog" closeOnBackdrop={false}>
-      <div className="mt-6 flex flex-wrap justify-end gap-2.5">
-        <Button data-autofocus onClick={onCancel}>
+    <Modal title={title} description={description} onClose={() => !loading && onCancel()} role="alertdialog" closeOnBackdrop={false}>
+      {error && (
+        <div className="mt-4">
+          <FormAlert>{error}</FormAlert>
+        </div>
+      )}
+      <div className={cx('flex flex-wrap justify-end gap-2.5', !error && 'mt-6')}>
+        <Button data-autofocus onClick={onCancel} disabled={loading}>
           {cancelLabel}
         </Button>
-        <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm}>
+        <Button variant={tone === 'danger' ? 'danger' : 'primary'} loading={loading} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </div>
