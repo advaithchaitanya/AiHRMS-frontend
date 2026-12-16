@@ -34,6 +34,8 @@ export function EmployeeProfilePage() {
   const employee = profile.data?.id === employeeId?.toLowerCase() ? profile.data : null
   const sections = useMemo(() => (configuration.data && employee ? resolveProfileSections(configuration.data, employee) : null), [configuration.data, employee])
 
+  const reloading = profile.loading || configuration.loading
+
   function reload() {
     configuration.reload()
     profile.reload()
@@ -51,6 +53,7 @@ export function EmployeeProfilePage() {
     )
   }
 
+  const content = { sections, profile: employee, reloading, onReload: reload }
   const name = employee ? formatPersonName(employee) : 'Employee'
   const failed = profile.error ?? configuration.error
 
@@ -62,11 +65,11 @@ export function EmployeeProfilePage() {
       <>
         <EmployeeProfileHeader
           profile={employee}
-          actions={<EmployeeActions key={employee.id} profile={employee} sections={sections} reloading={profile.loading || configuration.loading} onReload={reload} />}
+          actions={<EmployeeActions key={employee.id} profile={employee} sections={sections} reloading={reloading} onReload={reload} />}
           view={view}
           onViewChange={changeView}
         />
-        {view === 'table' ? <EmployeeTableView sections={sections} profile={employee} /> : <EmployeeProfileView sections={sections} profile={employee} />}
+        {view === 'table' ? <EmployeeTableView {...content} /> : <EmployeeProfileView {...content} />}
       </>
     )
 

@@ -22,6 +22,7 @@ Purpose: this document lists every endpoint the V4.1 admin portal calls, with th
 | `EMPLOYEE_CREATION_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §9.1 |
 | `PROFILE_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §10 |
 | `EMPLOYEE_EDITING_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §10.1 |
+| `RECORDS_AVAILABLE` | `src/modules/core/employees/records/records.api.js` | §10.2 |
 
 Set a flag to `true` only once the endpoint behind it is deployed and matches this document.
 
@@ -382,6 +383,22 @@ The Profile view and the Table view (`?view=table`) both read this one response 
 
 - The password is in this answer only. The UI shows it once and never stores it. The employee must choose a new one at first use.
 - 409 for one's own account and for an employee who isn't active; the button is disabled for both.
+
+### 10.2 Collection records
+
+Under `/core/employees/:id/collections/:categoryId/records`. The active records come with the profile (§10).
+
+| Request | Body | Answer |
+|---|---|---|
+| `GET …?archived=true&page=1&page_size=10` | | `{ "items": [{ "id", "revision", "archived_at", "archived_by": <§5 reference> \| null, "values" }], "total", "page", "page_size" }`, oldest first |
+| `POST …` | `{ "values", "field_versions" }` | 201 |
+| `PATCH …/:recordId` | `{ "revision", "values", "field_versions" }` | only changed values are sent; `null` clears |
+| `POST …/:recordId/archive` and `…/restore` | `{ "revision" }` | |
+
+- `revision` is the record's own, not the employee's. `field_versions` works as in §10.1.
+- A record needs at least one value: otherwise 400 with the message under `_` in `details.fields`, shown as the problem of the whole form.
+- **409** means nothing was saved: the record changed, the record or its category is archived, a field's definition changed (named in `details.fields`), or the employee already has 100 active records in the category.
+- Records are archived, never deleted. Their files can't be added or changed in the UI yet.
 
 ## 11. Not yet specified (frontend screens deferred)
 

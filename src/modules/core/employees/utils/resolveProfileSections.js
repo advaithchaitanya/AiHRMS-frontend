@@ -28,9 +28,9 @@ export function employeeFieldValue(field, profile) {
 
 /**
  * @param {{ employeeFields: object[], collectionCategories: { id: string, label: string, fields: object[] }[] }} configuration
- * @param {{ values: Record<string, unknown>, collections: Record<string, { id: string, values: object }[]> }} profile
+ * @param {{ values: Record<string, unknown>, collections: Record<string, { id: string, revision: string, values: object }[]> }} profile
  * @returns {({ id: string, title: string, type: 'fields', fields: object[] }
- *          | { id: string, title: string, type: 'collection', fields: object[], records: { id: string, values: object }[] })[]}
+ *          | { id: string, categoryId: string, title: string, type: 'collection', fields: object[], records: { id: string, revision: string, values: object }[] })[]}
  */
 export function resolveProfileSections(configuration, profile) {
   const standardByKey = new Map(configuration.employeeFields.filter((field) => field.defaultLabel !== null && field.field).map((field) => [field.field, field]))
@@ -46,7 +46,7 @@ export function resolveProfileSections(configuration, profile) {
   if (additional.length) sections.push({ id: 'additional', title: 'Additional information', type: 'fields', fields: additional })
 
   for (const category of configuration.collectionCategories) {
-    sections.push({ id: `collection-${category.id}`, title: category.label, type: 'collection', fields: category.fields, records: profile.collections[category.id] ?? [] })
+    sections.push({ id: `collection-${category.id}`, categoryId: category.id, title: category.label, type: 'collection', fields: category.fields, records: profile.collections[category.id] ?? [] })
   }
   return sections
 }

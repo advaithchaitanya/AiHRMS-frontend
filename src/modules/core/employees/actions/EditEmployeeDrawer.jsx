@@ -3,10 +3,11 @@
  * only what changed. If the employee or a field changed meanwhile nothing is saved, and the draft stays
  * until the administrator chooses to reload. The code and work email are sign-in names and stay fixed.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { FieldInput } from '../../../../shared/domain/fields/components/FieldInput.jsx'
-import { fieldProblem, incompleteFieldIds, isEditableField, isSameValue, toFormValue, toRequestValue } from '../../../../shared/domain/fields/utils/fieldFormValues.js'
+import { changedValues, fieldProblems, isEditableField, toFormValue } from '../../../../shared/domain/fields/utils/fieldFormValues.js'
 import { STANDARD_FIELD_KEYS as K } from '../../../../shared/domain/employee/constants/standardEmployeeFields.js'
+import { useFocusInvalid } from '../../../../shared/hooks/useFocusInvalid.js'
 import { Input } from '../../../../shared/ui/inputs/Input.jsx'
 import { Drawer } from '../../../../shared/ui/overlays/Drawer.jsx'
 import { SaveError } from '../../components/SaveError.jsx'
@@ -53,17 +54,10 @@ export function EditEmployeeDrawer({ profile, sections, onClose, onReload, onSav
   const [errors, setErrors] = useState({}) // by field id
   const [formError, setFormError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
-  const bodyRef = useRef(null)
+  const bodyRef = useFocusInvalid(formError)
 
-  // The form is long: bring the first marked field into view.
-  useEffect(() => {
-    const invalid = formError && bodyRef.current?.querySelector('[aria-invalid="true"]')
-    invalid?.scrollIntoView({ block: 'center' })
-    invalid?.focus()
-  }, [formError])
-
-  const changedFields = start.editable.filter((field) => !isSameValue(field, values[field.id], start.values[field.id]))
-  const placementChanged = placement.departmentId !== start.placement.departmentId || placement.designationId !== start.placement.designationId
+  const changes = getChanges()
+  const dirty = Object.keys(changes.standard).length + Object.keys(changes.values).length > 0
   const labelOf = (id) => start.groups.flatMap((group) => group.fields).find((field) => field.id === id)?.label
 
   function change(id, value) {
@@ -72,30 +66,21 @@ export function EditEmployeeDrawer({ profile, sections, onClose, onReload, onSav
   }
 
   function validate(form) {
-    const found = {}
-    for (const field of start.editable) {
-      if (REQUIRED.has(field.id) && !values[field.id].trim()) found[field.id] = `Enter the ${field.label.toLowerCase()}.`
-      else found[field.id] = fieldProblem(field, values[field.id])
-    }
-    for (const id of incompleteFieldIds(form)) found[id] = 'Fill in the whole value, or clear it.'
+    const found = fieldProblems(start.editable, values, form)
+    for (const field of start.editable) if (REQUIRED.has(field.id) && !values[field.id].trim()) found[field.id] = `Enter the ${field.label.toLowerCase()}.`
     if (start.placement.departmentId && !placement.departmentId) found[K.department] = `Choose a ${labelOf(K.department).toLowerCase()}.`
     if (start.placement.designationId && !placement.designationId) found[K.designation] = `Choose a ${labelOf(K.designation).toLowerCase()}.`
-    return Object.fromEntries(Object.entries(found).filter(([, message]) => message))
+    return found
   }
 
-  function changes() {
-    const result = { standard: {}, values: {}, versions: {} }
-    for (const field of changedFields) {
-      const value = toRequestValue(field, values[field.id])
-      if (isStandard(field)) result.standard[columnOf(field.id)] = value
-      else {
-        result.values[field.id] = value
-        result.versions[field.id] = field.version
-      }
-    }
-    if (placement.departmentId !== start.placement.departmentId) result.standard.department_id = placement.departmentId
-    if (placement.designationId !== start.placement.designationId) result.standard.designation_id = placement.designationId
-    return result
+  /** Only what is different from the employee as it was opened. */
+  function getChanges() {
+    const changed = changedValues(start.editable.filter(isStandard), values, start.values).values
+    const standard = Object.fromEntries(Object.entries(changed).map(([id, value]) => [columnOf(id), value]))
+    if (placement.departmentId !== start.placement.departmentId) standard.department_id = placement.departmentId
+    if (placement.designationId !== start.placement.designationId) standard.designation_id = placement.designationId
+    const custom = start.editable.filter((field) => !isStandard(field))
+    return { standard, ...changedValues(custom, values, start.values) }
   }
 
   async function handleSubmit(event) {
@@ -108,13 +93,13 @@ export function EditEmployeeDrawer({ profile, sections, onClose, onReload, onSav
       setFormError({ message: 'Check the marked fields.' })
       return
     }
-    if (changedFields.length === 0 && !placementChanged) {
+    if (!dirty) {
       onClose()
       return
     }
     setSubmitting(true)
     try {
-      await updateEmployee(start.profile, changes())
+      await updateEmployee(start.profile, changes)
       onSaved()
     } catch (error) {
       const byColumn = error?.fieldErrors ?? {}
@@ -134,7 +119,7 @@ export function EditEmployeeDrawer({ profile, sections, onClose, onReload, onSav
       onClose={onClose}
       onSubmit={handleSubmit}
       submitting={submitting}
-      dirty={changedFields.length > 0 || placementChanged}
+      dirty={dirty}
       error={formError && <SaveError error={formError} stale={stale} what="the employee" onReload={onReload} />}
     >
       <div ref={bodyRef}>

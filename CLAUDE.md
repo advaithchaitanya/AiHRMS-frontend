@@ -47,11 +47,11 @@ src/shared/ui/                generic primitives: buttons, inputs, layout, navig
                               (Drawer, Modal, ConfirmDialog with focus trap), data-display, feedback
 src/shared/domain/            shared read contracts: tenant-configuration (api + normalizer),
                               fields/constants/fieldTypes, organization + employee lookups
-src/shared/hooks/             useApiQuery (abortable query), usePagedQuery (lists in pages), useDebounce, useLocalStorage, useUnsavedChanges
+src/shared/hooks/             useApiQuery (abortable query), usePagedQuery (lists in pages), useFocusInvalid (first marked field of a form), useDebounce, useLocalStorage, useUnsavedChanges
 src/modules/core/             paths.js, navigation.js, routes.jsx, setup/, organization/, departments/, designations/,
                               components/ (ArchiveDrawer, ArchiveDialog, RestoreDialog, SaveError, recordColumns),
                               employee-configuration/ (tabs + employee-fields/ + collection-fields/),
-                              employees/ (directory, creation/, profile/, actions/, components/, utils/)
+                              employees/ (directory, creation/, profile/, actions/, records/, components/, utils/)
 src/modules/Onboarding/       intentionally empty
 docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVAILABLE flag
 ```
@@ -78,7 +78,8 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
     - Renaming standard fields is gated by a backend gap (contract §6.1, `STANDARD_LABEL_EDITING_AVAILABLE`): the form works, and Save is disabled with the reason.
   - Employee profile at `/employees/:employeeId`: Profile view, plus Table view via `?view=table`. Every configured field and collection is shown, with "Not provided" or empty states. Values render through `shared/domain/fields` (`FieldValueRenderer`).
   - Employee actions (`modules/core/employees/actions/`): edit (only what changed, with the `revision` and each custom field's `version`), change status (asks `?preview=true` first) and reset password. `PlacementFields` is the department and designation pair of the add and edit forms.
-  - Field forms: `FieldInput` with `shared/domain/fields/utils/fieldFormValues.js` edits any configured field except files. Use them for collection records too.
+  - Field forms: `FieldInput` with `shared/domain/fields/utils/fieldFormValues.js` edits any configured field except files. `fieldProblems()` checks a form and `changedValues()` gives the `values` and `field_versions` to send.
+  - Collection records (`modules/core/employees/records/`): `CollectionRecords` lists, adds, edits, archives and restores the records of one category, as cards or as a table. Each record has its own `revision`.
   - Every `*_AVAILABLE` flag is true except branding and standard label editing.
 - **Deferred:**
   - Bulk import, documents, export, directory filters and columns.
