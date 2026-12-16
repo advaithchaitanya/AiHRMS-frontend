@@ -1,6 +1,6 @@
 /**
- * Purpose: Table columns that departments and designations share: name with description, when and by whom
- * a record was archived, and the row actions.
+ * Purpose: Table columns shared by departments, designations, fields and categories: name with
+ * description, when and by whom a record was archived, and the row actions.
  */
 import { formatDate } from '../../../shared/utils/formatDate.js'
 
@@ -19,6 +19,7 @@ export const nameColumn = (header) => ({
 export const archivedColumn = {
   key: 'archived',
   header: 'Archived',
+  className: 'min-w-32',
   render: (row) => (
     <>
       {formatDate(row.archivedAt)}

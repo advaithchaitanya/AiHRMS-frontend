@@ -1,19 +1,19 @@
 /**
- * Purpose: Field-configuration changes (docs/API_CONTRACT.md §6.1): create and edit custom employee
- * fields, create collection categories, and create and edit collection fields. Converts the
- * backend's errors into form field messages. Reads still come from GET /core/configuration.
+ * Purpose: Field-configuration requests (docs/API_CONTRACT.md §6.1): create and edit custom employee fields,
+ * collection categories and collection fields, and archive, restore and clear them. Converts the backend's
+ * errors into form field messages. Active fields are read from GET /core/configuration; only the archived
+ * ones are listed here.
  *
- * BACKEND STATUS: served by nxt_hrms_backend's general API (camelCase, { data } envelope), not by
- * /core. Two parts of the V4.1 editor are built but switched off because the backend refuses them:
- * renaming standard fields (403 STANDARD_FIELD_READ_ONLY) and creating file upload fields (400,
- * no file storage). While their flags are false, no request is sent (contract §6.1).
+ * BACKEND STATUS: served by nxt_hrms_backend's general API (camelCase, { data } envelope), not by /core.
+ * Renaming standard fields is built but switched off, because the backend refuses it (403
+ * STANDARD_FIELD_READ_ONLY). While its flag is false, no request is sent (contract §6.1).
  */
-import { endpointUnavailable } from '../../../shared/api/apiError.js'
-import { http } from '../../../shared/api/httpClient.js'
+import { ApiError, endpointUnavailable } from '../../../shared/api/apiError.js'
+import { http, toQueryString } from '../../../shared/api/httpClient.js'
+import { isSupportedFieldType } from '../../../shared/domain/fields/constants/fieldTypes.js'
 
 export const FIELD_EDITING_AVAILABLE = true
 export const STANDARD_LABEL_EDITING_AVAILABLE = false
-export const FILE_FIELD_CREATION_AVAILABLE = false
 
 /** Limits from the backend validation (labels 1–255, 1–100 options, category key ≤ 100). */
 export const FIELD_LIMITS = Object.freeze({ label: 255, optionLabel: 255, options: 100, categoryKey: 100 })
@@ -21,8 +21,7 @@ export const FIELD_LIMITS = Object.freeze({ label: 255, optionLabel: 255, option
 export const OPTION_TYPES = Object.freeze(['DROP_DOWN', 'MULTI_SELECT'])
 export const takesOptions = (type) => OPTION_TYPES.includes(type)
 
-// DECIMAL isn't an approved type. FILE_UPLOAD is offered, but saving it waits for
-// FILE_FIELD_CREATION_AVAILABLE.
+// DECIMAL isn't an approved type.
 const BASE_TYPES = ['TEXT', 'DATE', 'DATE_TIME', 'TIME', 'FILE_UPLOAD', 'DROP_DOWN', 'MULTI_SELECT', 'PHONE_NUMBER', 'EMAIL']
 export const CREATABLE_TYPES = Object.freeze({
   employee: Object.freeze(['EMPLOYEE', ...BASE_TYPES]),
@@ -32,12 +31,13 @@ export const CREATABLE_TYPES = Object.freeze({
 /** File formats an upload field can accept (V4.1 design), and the editor's starting limits. */
 export const FILE_FORMATS = Object.freeze(['PDF', 'JPEG', 'PNG'])
 export const FILE_DEFAULTS = Object.freeze({ mode: 'SINGLE', allowedTypes: ['PDF', 'JPEG'], maxFileSizeMb: 5, maxTotalSizeMb: 10 })
+export const FILE_SIZE_LIMITS_MB = Object.freeze({ file: 10, total: 20 })
 const MB = 1024 * 1024
 
-/** Editor values (whole megabytes) from a stored config, which counts bytes. */
+/** Editor values (megabytes) from a stored config, which counts bytes. */
 export function fileSettingsFromConfig(config) {
   if (!config) return { ...FILE_DEFAULTS, allowedTypes: [...FILE_DEFAULTS.allowedTypes] }
-  const mb = (bytes, fallback) => (bytes ? Math.max(1, Math.round(bytes / MB)) : fallback)
+  const mb = (bytes, fallback) => (bytes ? Number((bytes / MB).toFixed(2)) : fallback)
   return {
     mode: config.mode,
     allowedTypes: config.allowedTypes.filter((type) => FILE_FORMATS.includes(type)),
@@ -49,12 +49,14 @@ export function fileSettingsFromConfig(config) {
 /** Message per invalid setting ({ allowedTypes, maxFileSizeMb, maxTotalSizeMb }); empty when valid. */
 export function validateFileSettings({ mode, allowedTypes, maxFileSizeMb, maxTotalSizeMb }) {
   const errors = {}
-  const whole = (value) => Number.isInteger(value) && value >= 1
+  const sizeError = (value, max) => (Number.isInteger(value) && value >= 1 && value <= max ? undefined : `Enter a whole number from 1 to ${max}.`)
+  const fileError = sizeError(maxFileSizeMb, FILE_SIZE_LIMITS_MB.file)
   if (allowedTypes.length === 0) errors.allowedTypes = 'Choose at least one file type.'
-  if (!whole(maxFileSizeMb)) errors.maxFileSizeMb = 'Enter a whole number of MB, at least 1.'
+  if (fileError) errors.maxFileSizeMb = fileError
   if (mode === 'MULTI') {
-    if (!whole(maxTotalSizeMb)) errors.maxTotalSizeMb = 'Enter a whole number of MB, at least 1.'
-    else if (whole(maxFileSizeMb) && maxTotalSizeMb < maxFileSizeMb) errors.maxTotalSizeMb = 'The total must be at least the size of one file.'
+    const totalError = sizeError(maxTotalSizeMb, FILE_SIZE_LIMITS_MB.total)
+    if (totalError) errors.maxTotalSizeMb = totalError
+    else if (!fileError && maxTotalSizeMb < maxFileSizeMb) errors.maxTotalSizeMb = 'The total must be at least the size of one file.'
   }
   return errors
 }
@@ -81,10 +83,17 @@ export function deriveCategoryKey(label) {
   return (/^[A-Z]/.test(base) ? base : `C_${base}`).slice(0, FIELD_LIMITS.categoryKey).replace(/_+$/, '')
 }
 
-const FIELD_FOR_PATH = { label: 'label', type: 'type', options: 'options', key: 'key', fileUploadConfig: 'fileUploadConfig' }
+const FIELD_FOR_PATH = { label: 'label', type: 'type', options: 'options', key: 'key' }
+const FILE_SETTING_FOR_PATH = { allowedTypes: 'allowedTypes', maxFileSizeBytes: 'maxFileSizeMb', maxTotalSizeBytes: 'maxTotalSizeMb' }
+
+/** Every slot of the type is taken; says which archived fields hold one. */
+function noFreeSlotMessage({ archivedFields = [] } = {}) {
+  if (archivedFields.length === 0) return 'Every slot for this type is used by an active field. Archive one and clear it to free its slot.'
+  return `Every slot for this type is used. These archived fields still hold one: ${archivedFields.map((field) => field.label).join(', ')}. Clear one to free its slot.`
+}
 
 /**
- * Adds `formFieldErrors` ({ label, type, options, key }) to a backend error so forms can show each
+ * Adds `formFieldErrors` ({ label, type, options, key, file }) to a backend error so forms can show each
  * message under its field. Validation details arrive as [{ path, message }].
  */
 function withFormErrors(error, { nameTaken }) {
@@ -92,6 +101,10 @@ function withFormErrors(error, { nameTaken }) {
   if (Array.isArray(error?.details)) {
     for (const item of error.details) {
       const parts = String(item?.path ?? '').split('.')
+      if (parts[0] === 'fileUploadConfig') {
+        fields.file = { ...fields.file, [FILE_SETTING_FOR_PATH[parts[1]] ?? 'allowedTypes']: item.message }
+        continue
+      }
       const field = FIELD_FOR_PATH[parts[0]]
       if (!field || fields[field]) continue
       fields[field] = parts[0] === 'options' && parts[1] !== undefined ? `Option ${Number(parts[1]) + 1}: ${item.message}` : item.message
@@ -99,7 +112,7 @@ function withFormErrors(error, { nameTaken }) {
   }
   if (error?.code === 'NAME_TAKEN') fields.label = nameTaken
   if (error?.code === 'KEY_TAKEN') fields.key = 'This key is already used by another category, including archived ones. Keys are never reused.'
-  if (error?.code === 'NO_FREE_SLOT') fields.type = error.message
+  if (error?.code === 'NO_FREE_SLOT') fields.type = noFreeSlotMessage(error.details)
   if (error) error.formFieldErrors = fields
   return error
 }
@@ -117,19 +130,14 @@ export function acknowledgementDetails(error) {
   }
 }
 
-const FIELD_NAME_TAKEN = 'Another active field already uses this label.'
-
 function fieldBody({ type, label, options, fileSettings }, { includeType }) {
   return {
     ...(includeType && { type }),
-    label,
-    ...(takesOptions(type) && { options: options.map((option) => ({ ...(option.key && { key: option.key }), label: option.label, isActive: option.isActive })) }),
+    ...(label !== undefined && { label }),
+    ...(takesOptions(type) && options && { options: options.map((option) => ({ ...(option.key && { key: option.key }), label: option.label, isActive: option.isActive })) }),
     ...(includeType && type === 'FILE_UPLOAD' && { fileUploadConfig: fileUploadConfigBody(fileSettings) }),
   }
 }
-
-/** Creating a file upload field waits for backend support; every other type goes through. */
-const blockedFileField = (field) => field.type === 'FILE_UPLOAD' && !FILE_FIELD_CREATION_AVAILABLE
 
 async function send(call, messages) {
   try {
@@ -139,21 +147,39 @@ async function send(call, messages) {
   }
 }
 
+// Employee fields and the fields of a category have the same routes under a different base. categoryId null = employee fields.
+const fieldsBase = (categoryId) => (categoryId ? `/collection-categories/${encodeURIComponent(categoryId)}/fields` : '/employee-fields')
+const fieldAt = (categoryId, fieldKey, action = '') => `${fieldsBase(categoryId)}/${encodeURIComponent(fieldKey)}${action}`
+const categoryAt = (id, action = '') => `/collection-categories/${encodeURIComponent(id)}${action}`
+
+const nameTakenIn = (categoryId) => ({ nameTaken: categoryId ? 'Another active field in this category already uses this label.' : 'Another active field already uses this label.' })
+
 /**
- * POST /employee-fields { type, label, options? } → 201 { data: field }. The server picks the slot.
- * @param {{ type: string, label: string, options: { key?: string, label: string, isActive: boolean }[] }} field
+ * POST {base} { type, label, options?, fileUploadConfig? } → 201 { data: field }. The server picks the slot.
+ * 409 NAME_TAKEN, NO_FREE_SLOT, CATEGORY_ARCHIVED.
+ * @param {string|null} categoryId  null for an employee field
+ * @param {{ type: string, label: string, options: { key?: string, label: string, isActive: boolean }[], fileSettings: object }} field
  */
-export async function createEmployeeField(field) {
-  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Adding employee fields')
-  if (blockedFileField(field)) return endpointUnavailable('Adding file upload fields')
-  return send(() => http.post('/employee-fields', fieldBody(field, { includeType: true })), { nameTaken: FIELD_NAME_TAKEN })
+export async function createField(categoryId, field) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Adding fields')
+  return send(() => http.post(fieldsBase(categoryId), fieldBody(field, { includeType: true })), nameTakenIn(categoryId))
 }
 
-/** PATCH /employee-fields/:field { label, options?, acknowledgeExistingData? } — custom fields only. */
-export async function updateEmployeeField(fieldKey, field, { acknowledgeExistingData = false } = {}) {
-  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Editing employee fields')
-  const body = { ...fieldBody(field, { includeType: false }), ...(acknowledgeExistingData && { acknowledgeExistingData: true }) }
-  return send(() => http.patch(`/employee-fields/${encodeURIComponent(fieldKey)}`, body), { nameTaken: FIELD_NAME_TAKEN })
+/**
+ * PATCH {base}/:field { label?, options?, acknowledgeExistingData? } with only what changed. Options go as the
+ * whole list, so saving over someone else's edit would undo it; the backend doesn't check that, so the
+ * version is compared first.
+ * @param {{ id: string, version: number }} field  the field as it was opened
+ * @param {{ label?: string, options?: object[] }} changes
+ */
+export async function updateField(categoryId, field, changes, { acknowledgeExistingData = false } = {}) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Editing fields')
+  const body = { ...fieldBody({ type: field.type, ...changes }, { includeType: false }), ...(acknowledgeExistingData && { acknowledgeExistingData: true }) }
+  return send(async () => {
+    const { data: current } = await http.get(fieldAt(categoryId, field.id))
+    if (current.version !== field.version) throw new ApiError({ status: 409, code: 'CONFLICT', message: 'This field was changed by someone else' })
+    return http.patch(fieldAt(categoryId, field.id), body)
+  }, nameTakenIn(categoryId))
 }
 
 /**
@@ -162,29 +188,110 @@ export async function updateEmployeeField(fieldKey, field, { acknowledgeExisting
  */
 export async function updateStandardFieldLabel(fieldKey, label) {
   if (!STANDARD_LABEL_EDITING_AVAILABLE) return endpointUnavailable('Renaming standard fields')
-  return send(() => http.patch(`/employee-fields/${encodeURIComponent(fieldKey)}`, { label }), { nameTaken: FIELD_NAME_TAKEN })
+  return send(() => http.patch(fieldAt(null, fieldKey), { label }), nameTakenIn(null))
 }
+
+/** GET {base}?archived=true → archived fields, shaped like the configuration's fields plus archivedAt and archivedBy. */
+export async function listArchivedFields(categoryId, signal) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Archived fields')
+  const { data } = await http.get(`${fieldsBase(categoryId)}?archived=true`, { signal })
+  return data
+    .filter((item) => item.type !== 'DECIMAL') // left out everywhere in the portal (contract §6)
+    .map((item) => {
+      const kind = item.type === 'EMPLOYEE' ? 'relationship' : 'custom'
+      return {
+        id: item.field,
+        label: item.label,
+        type: item.type,
+        kind,
+        supported: kind === 'relationship' || isSupportedFieldType(item.type),
+        options: (item.options ?? []).map((option) => ({ value: option.key, label: option.label, active: option.isActive })),
+        fileUploadConfig: item.fileUploadConfig ?? null,
+        version: item.version,
+        archivedAt: item.archivedAt,
+        archivedBy: item.archivedBy?.name ?? null,
+      }
+    })
+}
+
+const wasArchived = (preview) => preview.blockers.some((blocker) => blocker.code === 'ALREADY_ARCHIVED')
+
+/** POST {base}/:field/archive?preview=true, which changes nothing → { alreadyArchived, rowsWithValues }. */
+export async function previewFieldArchive(categoryId, fieldKey, signal) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Archiving fields')
+  const { data } = await http.post(fieldAt(categoryId, fieldKey, '/archive?preview=true'), undefined, { signal })
+  return { alreadyArchived: wasArchived(data), rowsWithValues: data.effects.rowsWithValues }
+}
+
+/** POST {base}/:field/archive; 409 ALREADY_ARCHIVED. Values are kept. */
+export async function archiveField(categoryId, fieldKey) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Archiving fields')
+  await http.post(fieldAt(categoryId, fieldKey, '/archive'))
+}
+
+/** POST {base}/:field/restore; 409 NOT_ARCHIVED, NAME_TAKEN, FIELD_CLEARED, CATEGORY_ARCHIVED. */
+export async function restoreField(categoryId, fieldKey) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Restoring fields')
+  await http.post(fieldAt(categoryId, fieldKey, '/restore'))
+}
+
+/**
+ * GET {base}/:field/clear-preview?page=&pageSize= → the values a clear would remove:
+ * { items: [{ id, code, name, value }], total, pageSize }. 409 NOT_ARCHIVED; 404 once it is cleared.
+ */
+export async function previewFieldClear(categoryId, fieldKey, { page = 1, pageSize = 10 } = {}, signal) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Clearing fields')
+  const { data, meta } = await http.get(`${fieldAt(categoryId, fieldKey, '/clear-preview')}${toQueryString({ page, pageSize })}`, { signal })
+  return { items: data.items.map((item) => ({ id: item.recordId ?? item.employeeId, code: item.employeeCode, name: item.name, value: item.value })), total: meta.total, pageSize }
+}
+
+/**
+ * POST {base}/:field/clear { confirm: true } → { clearedCount }. PERMANENT: removes the value from every
+ * employee or record, deletes the files of an upload field, and the field can't be restored. Call it only
+ * after the administrator has confirmed. 409 NOT_ARCHIVED; 503 if it is too large (nothing changed).
+ */
+export async function clearField(categoryId, fieldKey) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Clearing fields')
+  const { data } = await http.post(fieldAt(categoryId, fieldKey, '/clear'), { confirm: true })
+  return { clearedCount: data.clearedCount }
+}
+
+const CATEGORY_NAME_TAKEN = { nameTaken: 'Another category already uses this name.' }
 
 /** POST /collection-categories { key, label } → 201 { data: { id, key, label } }. */
 export async function createCollectionCategory({ key, label }) {
   if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Adding collection categories')
-  return send(() => http.post('/collection-categories', { key, label }), { nameTaken: 'Another category already uses this name.' })
+  return send(() => http.post('/collection-categories', { key, label }), CATEGORY_NAME_TAKEN)
 }
 
-/** POST /collection-categories/:categoryId/fields { type, label, options? } → 201 { data: field }. */
-export async function createCollectionField(categoryId, field) {
-  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Adding collection fields')
-  if (blockedFileField(field)) return endpointUnavailable('Adding file upload fields')
-  return send(() => http.post(`/collection-categories/${encodeURIComponent(categoryId)}/fields`, fieldBody(field, { includeType: true })), {
-    nameTaken: 'Another active field in this category already uses this label.',
-  })
+/** PATCH /collection-categories/:id { label }; the key can't change. 409 NAME_TAKEN, ALREADY_ARCHIVED. */
+export async function renameCollectionCategory(id, label) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Renaming collection categories')
+  return send(() => http.patch(categoryAt(id), { label }), CATEGORY_NAME_TAKEN)
 }
 
-/** PATCH /collection-categories/:categoryId/fields/:field { label, options?, acknowledgeExistingData? }. */
-export async function updateCollectionField(categoryId, fieldKey, field, { acknowledgeExistingData = false } = {}) {
-  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Editing collection fields')
-  const body = { ...fieldBody(field, { includeType: false }), ...(acknowledgeExistingData && { acknowledgeExistingData: true }) }
-  return send(() => http.patch(`/collection-categories/${encodeURIComponent(categoryId)}/fields/${encodeURIComponent(fieldKey)}`, body), {
-    nameTaken: 'Another active field in this category already uses this label.',
-  })
+/** GET /collection-categories?archived=true&page=&pageSize= → { items: [{ id, key, label, archivedAt, archivedBy }], total, pageSize } */
+export async function listArchivedCategories({ page = 1, pageSize = 25 } = {}, signal) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Archived categories')
+  const { data, meta } = await http.get(`/collection-categories${toQueryString({ archived: true, page, pageSize })}`, { signal })
+  return { items: data.map((item) => ({ id: item.id, key: item.key, label: item.label, archivedAt: item.archivedAt, archivedBy: item.archivedBy?.name ?? null })), total: meta.total, pageSize }
+}
+
+/** POST /collection-categories/:id/archive?preview=true, which changes nothing → { alreadyArchived, activeFields, records }. */
+export async function previewCategoryArchive(id, signal) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Archiving collection categories')
+  const { data } = await http.post(categoryAt(id, '/archive?preview=true'), undefined, { signal })
+  return { alreadyArchived: wasArchived(data), activeFields: data.effects.activeFields, records: data.effects.records }
+}
+
+/** POST /collection-categories/:id/archive; 409 ALREADY_ARCHIVED. Its fields and records keep their own state. */
+export async function archiveCategory(id) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Archiving collection categories')
+  await http.post(categoryAt(id, '/archive'))
+}
+
+/** POST /collection-categories/:id/restore; 409 NOT_ARCHIVED, NAME_TAKEN. */
+export async function restoreCategory(id) {
+  if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Restoring collection categories')
+  await http.post(categoryAt(id, '/restore'))
 }

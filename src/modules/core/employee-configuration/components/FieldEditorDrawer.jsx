@@ -3,27 +3,24 @@
  * label, type (chosen on creation only, limited to types with a free slot), options for select
  * types, file settings for upload fields and a live preview. Validates like the backend, keeps the
  * draft and shows server errors on failure, and asks before saving a change that affects existing
- * values. File upload fields can be designed here, but saving one waits for backend support.
+ * values.
  */
-import { Info } from 'lucide-react'
 import { useState } from 'react'
 import { fieldTypeLabel } from '../../../../shared/domain/fields/constants/fieldTypes.js'
 import { Input } from '../../../../shared/ui/inputs/Input.jsx'
 import { Select } from '../../../../shared/ui/inputs/Select.jsx'
 import { ConfirmDialog } from '../../../../shared/ui/overlays/ConfirmDialog.jsx'
 import { Drawer } from '../../../../shared/ui/overlays/Drawer.jsx'
+import { SaveError } from '../../components/SaveError.jsx'
 import {
   acknowledgementDetails,
-  createCollectionField,
-  createEmployeeField,
+  createField,
   CREATABLE_TYPES,
   FIELD_LIMITS,
-  FILE_FIELD_CREATION_AVAILABLE,
   fileSettingsFromConfig,
   needsExistingDataAcknowledgement,
   takesOptions,
-  updateCollectionField,
-  updateEmployeeField,
+  updateField,
   validateFileSettings,
 } from '../fieldConfiguration.api.js'
 import { FieldPreview } from './FieldPreview.jsx'
@@ -34,8 +31,7 @@ const typeName = (type) => (type === 'EMPLOYEE' ? 'Employee reference' : fieldTy
 const snapshot = (values) =>
   JSON.stringify([values.label, values.type, values.options.map((row) => [row.key, row.label, row.isActive]), values.type === 'FILE_UPLOAD' && values.fileSettings])
 
-export const FILE_FIELD_REASON =
-  "File upload fields can't be saved yet: the backend doesn't accept the file upload type or store files in this version. You can design the field now; saving turns on once the backend supports it."
+const optionList = (rows) => rows.map((row) => ({ key: row.key, label: row.label.trim(), isActive: row.isActive }))
 
 function slotFull(capacity, type) {
   const slot = capacity?.find((item) => item.type === type)
@@ -78,12 +74,14 @@ function acknowledgementText({ affectedCount, labelChanged, changedOptionsInUse 
 }
 
 /**
- * @param {{ scope: 'employee'|'collection', field: object|null, categoryId?: string, categoryLabel?: string,
+ * @param {{ field: object|null, categoryId: string|null, categoryLabel?: string,
  *           capacity: { type: string, used: number, total: number }[], takenLabels: string[],
- *           onClose: () => void, onSaved: (label: string, editing: boolean) => void }} props
+ *           onClose: () => void, onReload: () => void, onSaved: (label: string, editing: boolean) => void }} props
+ *   field: null when adding. categoryId: null for an employee field.
  *   takenLabels: lowercase labels of the other active fields in the same scope.
  */
-export function FieldEditorDrawer({ scope, field, categoryId, categoryLabel, capacity, takenLabels, onClose, onSaved }) {
+export function FieldEditorDrawer({ field, categoryId, categoryLabel, capacity, takenLabels, onClose, onReload, onSaved }) {
+  const scope = categoryId ? 'collection' : 'employee'
   const editing = Boolean(field)
   const types = CREATABLE_TYPES[scope]
   const [initial] = useState(() => initialValues(field, types, capacity))
@@ -99,34 +97,28 @@ export function FieldEditorDrawer({ scope, field, categoryId, categoryLabel, cap
     return { value: type, label: full ? `${typeName(type)} (all slots used)` : typeName(type), disabled: full }
   })
   const allFull = typeOptions.every((option) => option.disabled)
-  const fileBlocked = !editing && values.type === 'FILE_UPLOAD' && !FILE_FIELD_CREATION_AVAILABLE
 
   function setType(type) {
     setValues((current) => ({ ...current, type, options: takesOptions(type) && current.options.length === 0 ? [newOptionRow()] : current.options }))
     setErrors((current) => ({ ...current, type: undefined, options: undefined }))
   }
 
-  function payload() {
-    const rows = takesOptions(values.type) ? values.options.filter((row) => row.existing || row.label.trim()) : []
-    return {
-      type: values.type,
-      label: values.label.trim(),
-      options: rows.map((row) => ({ key: row.key, label: row.label.trim(), isActive: row.isActive })),
-      fileSettings: values.fileSettings,
-    }
+  const label = values.label.trim()
+  const options = optionList(values.options.filter((row) => row.existing || row.label.trim()))
+
+  /** Only what is different from the field as it was opened. */
+  function changes() {
+    const optionsChanged = takesOptions(values.type) && JSON.stringify(options) !== JSON.stringify(optionList(initial.options))
+    return { ...(label !== field.label && { label }), ...(optionsChanged && { options }) }
   }
 
   async function save({ acknowledgeExistingData = false } = {}) {
     setSubmitting(true)
     setFormError(null)
-    const body = payload()
     try {
-      if (scope === 'employee') {
-        if (editing) await updateEmployeeField(field.id, body, { acknowledgeExistingData })
-        else await createEmployeeField(body)
-      } else if (editing) await updateCollectionField(categoryId, field.id, body, { acknowledgeExistingData })
-      else await createCollectionField(categoryId, body)
-      onSaved(body.label, editing)
+      if (editing) await updateField(categoryId, field, changes(), { acknowledgeExistingData })
+      else await createField(categoryId, { type: values.type, label, options, fileSettings: values.fileSettings })
+      onSaved(label, editing)
     } catch (error) {
       setSubmitting(false)
       if (needsExistingDataAcknowledgement(error)) {
@@ -134,17 +126,19 @@ export function FieldEditorDrawer({ scope, field, categoryId, categoryLabel, cap
         return
       }
       setErrors(error?.formFieldErrors ?? {})
-      setFormError(error?.message || "The field couldn't be saved. Try again.")
+      setFormError(<SaveError error={error} onReload={onReload} />)
     }
   }
 
   function handleSubmit(event) {
     event.preventDefault()
-    if (submitting || fileBlocked) return
+    if (submitting) return
     const nextErrors = validate(values, { editing, takenLabels })
     setErrors(nextErrors)
     setFormError(null)
-    if (Object.keys(nextErrors).length === 0) save()
+    if (Object.keys(nextErrors).length) return
+    if (editing && Object.keys(changes()).length === 0) onClose()
+    else save()
   }
 
   const where = scope === 'employee' ? 'employee profiles' : `${categoryLabel ?? 'this category'} records`
@@ -158,7 +152,6 @@ export function FieldEditorDrawer({ scope, field, categoryId, categoryLabel, cap
         onClose={onClose}
         onSubmit={handleSubmit}
         submitting={submitting}
-        submitDisabled={fileBlocked}
         dirty={snapshot(values) !== snapshot(initial)}
         error={formError}
       >
@@ -188,10 +181,12 @@ export function FieldEditorDrawer({ scope, field, categoryId, categoryLabel, cap
             error={errors.type}
             help={
               allFull
-                ? 'Every field type is at its limit. Archive or clear a field to free a slot.'
-                : scope === 'collection'
-                  ? 'Collection fields can’t reference employees.'
-                  : undefined
+                ? 'Every field type is at its limit. To free a slot, archive a field and then clear it.'
+                : typeOptions.some((option) => option.disabled)
+                  ? 'An archived field keeps its slot until it is cleared.'
+                  : scope === 'collection'
+                    ? 'Collection fields can’t reference employees.'
+                    : undefined
             }
             onChange={(event) => setType(event.target.value)}
           />
@@ -219,12 +214,6 @@ export function FieldEditorDrawer({ scope, field, categoryId, categoryLabel, cap
             />
             {editing && <p className="-mt-2 mb-[18px] text-xs text-ink-2">File settings can't be changed after the field is created.</p>}
           </>
-        )}
-        {fileBlocked && (
-          <p role="note" className="mb-[18px] flex items-start gap-2 rounded-md border border-line bg-canvas p-3 text-xs text-ink-2">
-            <Info aria-hidden="true" size={15} className="mt-px shrink-0 text-ink-3" />
-            {FILE_FIELD_REASON}
-          </p>
         )}
         {values.type && <FieldPreview label={values.label} type={values.type} options={values.options} fileSettings={values.fileSettings} />}
       </Drawer>

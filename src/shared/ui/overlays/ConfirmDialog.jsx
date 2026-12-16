@@ -8,9 +8,10 @@ import { cx } from '../../utils/cx.js'
 import { FormAlert } from '../feedback/FormAlert.jsx'
 import { Modal } from './Modal.jsx'
 
-export function ConfirmDialog({ title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel', tone = 'primary', loading = false, error, onConfirm, onCancel }) {
+export function ConfirmDialog({ title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel', tone = 'primary', loading = false, confirmDisabled = false, error, onConfirm, onCancel, children }) {
   return (
     <Modal title={title} description={description} onClose={() => !loading && onCancel()} role="alertdialog" closeOnBackdrop={false}>
+      {children}
       {error && (
         <div className="mt-4">
           <FormAlert>{error}</FormAlert>
@@ -20,7 +21,7 @@ export function ConfirmDialog({ title, description, confirmLabel = 'Confirm', ca
         <Button data-autofocus onClick={onCancel} disabled={loading}>
           {cancelLabel}
         </Button>
-        <Button variant={tone === 'danger' ? 'danger' : 'primary'} loading={loading} onClick={onConfirm}>
+        <Button variant={tone === 'danger' ? 'danger' : 'primary'} loading={loading} disabled={confirmDisabled} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </div>

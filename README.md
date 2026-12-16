@@ -4,7 +4,7 @@
 
 The tenant-administrator portal (V4.1 design) for HRMS. It is built with React 19, Vite 8, React Router 8 and Tailwind CSS v4, in JavaScript only.
 
-> **Status:** the portal is connected to `nxt_hrms_backend`. Only branding, renaming standard fields and creating file upload fields are still switched off, because the backend doesn't support them yet; those actions are disabled with a visible reason. The portal never shows invented data or fake success.
+> **Status:** the portal is connected to `nxt_hrms_backend`. Only branding and renaming standard fields are still switched off, because the backend doesn't support them yet; those actions are disabled with a visible reason. The portal never shows invented data or fake success.
 
 ## Requirements
 
@@ -46,9 +46,10 @@ No lint or test scripts exist yet.
   - the overview
   - organization details, read-only
   - departments and designations: search, pages, add/edit drawers that confirm before discarding changes, archive (choosing where employees and sub-departments go) and restore. Departments also have a tree view and a head of department.
-  - employee fields: an Edit standard field drawer for display labels, plus adding and editing custom fields
-  - collection fields: adding categories, and adding and editing their fields
-  - both field editors offer File upload, with upload type, file types, size limits and a live preview
+  - employee fields: an Edit standard field drawer for display labels, plus adding, editing, archiving, restoring and clearing custom fields
+  - collection fields: adding, renaming, archiving and restoring categories, and the same field actions for each category
+  - file upload fields have an upload type, file types and size limits (10 MB per file, 20 MB in total)
+  - clearing an archived field is permanent: it lists every value first and needs the field's name typed
 - **Employees:**
   - the directory: server-side search and pagination
   - **Add employee:** labels come from the tenant's configuration. Department and designation pickers only offer compatible pairs. The initial password is sent once and never stored. The button is enabled only when the backend supports creation and the tenant has completed setup.
@@ -59,7 +60,8 @@ No lint or test scripts exist yet.
 - employee editing and bulk import
 - documents and export
 - directory filters and columns
-- saving standard field labels and file upload fields: the forms work, but Save stays disabled until the backend supports them (API contract §6.1)
+- saving standard field labels: the form works, but Save stays disabled until the backend supports it (API contract §6.1)
+- adding files to employees and records
 - the branding editor
 - tests and linting
 
