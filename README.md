@@ -51,17 +51,21 @@ No lint or test scripts exist yet.
   - file upload fields have an upload type, file types and size limits (10 MB per file, 20 MB in total)
   - clearing an archived field is permanent: it lists every value first and needs the field's name typed
 - **Employees:**
-  - the directory: server-side search and pagination
+  - the directory: server-side search, sorting by name or code, status and pagination
   - **Add employee:** labels come from the tenant's configuration. Department and designation pickers only offer compatible pairs. The initial password is sent once and never stored. The button is enabled only when the backend supports creation and the tenant has completed setup.
   - **Employee profile** (`/employees/:id`): a Profile view, and a Table view at `?view=table`. Every configured field is shown, with "Not provided" for missing values and empty states for collections.
+  - **Edit:** every field except the photo and files. The employee code and work email are fixed, because they are used to sign in. If someone else changed the employee meanwhile, nothing is saved and the draft stays.
+  - **Change status** (active, inactive, exited): first shows what stops it, such as people who report to them, and what it ends.
+  - **Reset password:** shows a temporary password once. It is never stored.
 
 **Deferred:**
 
-- employee editing and bulk import
+- bulk import
 - documents and export
 - directory filters and columns
 - saving standard field labels: the form works, but Save stays disabled until the backend supports it (API contract §6.1)
-- adding files to employees and records
+- changing the photo and files of employees and records
+- adding and editing collection records
 - the branding editor
 - tests and linting
 

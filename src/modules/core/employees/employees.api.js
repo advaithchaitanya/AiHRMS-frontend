@@ -1,27 +1,28 @@
 /**
  * Purpose: Employee requests (docs/API_CONTRACT.md §9–§10): server-side directory search (full name
- * or code, sorted and paginated on the backend), basic employee creation, and the employee profile
- * read (identity, raw values keyed by field definition id, collection records).
+ * or code, sorted and paginated on the backend), creation, the profile read (identity, raw values keyed
+ * by field definition id, collection records), editing, status changes and password resets.
  *
- * BACKEND STATUS: served by nxt_hrms_backend (/core/employees/search, POST /core/employees,
- * GET /core/employees/{id}), so every *_AVAILABLE flag is true. The initial password goes
- * straight into the request body; it is never stored, logged or returned.
+ * BACKEND STATUS: served by nxt_hrms_backend (/core/employees..., and the general API's
+ * /employees/{id}/status), so every *_AVAILABLE flag is true. Passwords only pass through: they are
+ * never stored or logged here.
  */
 import { endpointUnavailable } from '../../../shared/api/apiError.js'
-import { http } from '../../../shared/api/httpClient.js'
+import { http, toQueryString } from '../../../shared/api/httpClient.js'
 import { normalizeEmployeeReference } from '../../../shared/domain/employee/employeeLookup.api.js'
 
 export const DIRECTORY_AVAILABLE = true
 export const EMPLOYEE_CREATION_AVAILABLE = true
 export const PROFILE_AVAILABLE = true
+export const EMPLOYEE_EDITING_AVAILABLE = true
 
 export const DIRECTORY_PAGE_SIZE = 25
 
 /**
  * Column limits from 0002_v1_schema.sql (names varchar(100), code varchar(100), office_email
- * varchar(254)). Password rules: shared/domain/employee/passwordRules.js.
+ * varchar(254), gender and marital status varchar(50)). Password rules: shared/domain/employee/passwordRules.js.
  */
-export const EMPLOYEE_LIMITS = Object.freeze({ name: 100, code: 100, email: 254 })
+export const EMPLOYEE_LIMITS = Object.freeze({ name: 100, code: 100, email: 254, shortText: 50 })
 
 const ref = (item) => (item?.id ? { id: item.id, name: item.name ?? '' } : null)
 
@@ -39,11 +40,11 @@ function normalizeRow(item) {
 
 /**
  * POST /core/employees/search
- * body { search, sort: { field, direction }, page, page_size } → { items, total, page, page_size }
+ * body { search, sort: { field: 'name'|'employee_code', direction: 'asc'|'desc' }, page, page_size } → { items, total, page, page_size }
  */
-export async function searchEmployees({ search = '', page = 1, pageSize = DIRECTORY_PAGE_SIZE } = {}, signal) {
+export async function searchEmployees({ search = '', sort = { field: 'name', direction: 'asc' }, page = 1, pageSize = DIRECTORY_PAGE_SIZE } = {}, signal) {
   if (!DIRECTORY_AVAILABLE) return endpointUnavailable('The employee directory')
-  const data = await http.post('/core/employees/search', { search, sort: { field: 'name', direction: 'asc' }, page, page_size: pageSize }, { signal })
+  const data = await http.post('/core/employees/search', { search, sort, page, page_size: pageSize }, { signal })
   return {
     items: (data?.items ?? []).map(normalizeRow).filter(Boolean),
     total: Number(data?.total ?? 0),
@@ -112,4 +113,50 @@ export async function getEmployeeProfile(employeeId, signal) {
       ]),
     ),
   }
+}
+
+/**
+ * PATCH /core/employees/:id with only what changed, plus the revision the edit started from.
+ * 400 VALIDATION_ERROR (details.fields by column or field id); 409 CONFLICT when the employee, or the
+ * definition of a field that is sent, changed meanwhile. Nothing is saved then.
+ * @param {{ id: string, revision: string }} employee
+ * @param {{ standard: Record<string, unknown>, values: Record<string, unknown>, versions: Record<string, number> }} changes
+ *   standard: by column. values: custom fields by id, with the version of each in versions. null clears.
+ */
+export async function updateEmployee(employee, { standard, values, versions }) {
+  if (!EMPLOYEE_EDITING_AVAILABLE) return endpointUnavailable('Editing employees')
+  await http.patch(`/core/employees/${encodeURIComponent(employee.id)}`, {
+    revision: employee.revision,
+    ...standard,
+    ...(Object.keys(values).length > 0 && { values, field_versions: versions }),
+  })
+}
+
+const statusPath = (employeeId, preview) => `/employees/${encodeURIComponent(employeeId)}/status${toQueryString({ preview })}`
+
+/**
+ * POST /employees/:id/status?preview=true { status }, which changes nothing
+ * → { status, blockers: [{ code, message, details }], sessions, apiTokens }: what stops it, and what would end.
+ */
+export async function previewStatusChange(employeeId, status, signal) {
+  if (!EMPLOYEE_EDITING_AVAILABLE) return endpointUnavailable('Changing the status')
+  const { data } = await http.post(statusPath(employeeId, true), { status }, { signal })
+  return { status, blockers: data.blockers, sessions: data.effects.sessionsToRevoke, apiTokens: data.effects.apiTokensToRevoke }
+}
+
+/** POST /employees/:id/status { status }; 409 with the first blocker of the preview. */
+export async function changeEmployeeStatus(employeeId, status) {
+  if (!EMPLOYEE_EDITING_AVAILABLE) return endpointUnavailable('Changing the status')
+  await http.post(statusPath(employeeId), { status })
+}
+
+/**
+ * POST /core/employees/:id/reset-password → the temporary password. It is in this answer only, so it must be
+ * shown once and then dropped. Ends all of the employee's sessions and API tokens. 409: own account, not active.
+ * @returns {Promise<string>}
+ */
+export async function resetEmployeePassword(employeeId) {
+  if (!EMPLOYEE_EDITING_AVAILABLE) return endpointUnavailable('Resetting passwords')
+  const data = await http.post(`/core/employees/${encodeURIComponent(employeeId)}/reset-password`)
+  return data.temporary_password
 }

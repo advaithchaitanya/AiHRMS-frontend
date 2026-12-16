@@ -1,22 +1,20 @@
 /**
  * Purpose: The Add employee fields (names, employee code, department, designation, office email and
- * initial password with a visibility toggle). Presentational: values, labels, options and errors
+ * initial password with a visibility toggle). Presentational: values, labels and errors
  * come from AddEmployeeDrawer.
  */
 import { PASSWORD_MIN } from '../../../../shared/domain/employee/passwordRules.js'
 import { Input } from '../../../../shared/ui/inputs/Input.jsx'
 import { PasswordInput } from '../../../../shared/ui/inputs/PasswordInput.jsx'
-import { Select } from '../../../../shared/ui/inputs/Select.jsx'
+import { PlacementFields } from '../components/PlacementFields.jsx'
 import { EMPLOYEE_LIMITS } from '../employees.api.js'
 
 /**
  * @param {{ values: Record<string, string>, errors: Record<string, string>, labels: Record<string, string>,
- *           departmentOptions: { value: string, label: string }[], designationOptions: { value: string, label: string }[],
- *           departmentHelp?: string, designationHelp?: string, lookupsDisabled: boolean,
- *           onChange: (field: string, value: string) => void }} props
+ *           onChange: (changes: Record<string, string>) => void }} props
  */
-export function EmployeeCreationForm({ values, errors, labels, departmentOptions, designationOptions, departmentHelp, designationHelp, lookupsDisabled, onChange }) {
-  const bind = (field) => ({ value: values[field], error: errors[field], onChange: (event) => onChange(field, event.target.value) })
+export function EmployeeCreationForm({ values, errors, labels, onChange }) {
+  const bind = (field) => ({ value: values[field], error: errors[field], onChange: (event) => onChange({ [field]: event.target.value }) })
 
   return (
     <>
@@ -26,24 +24,7 @@ export function EmployeeCreationForm({ values, errors, labels, departmentOptions
       </div>
       <Input label={labels.lastName} required maxLength={EMPLOYEE_LIMITS.name} autoComplete="off" {...bind('lastName')} />
       <Input label={labels.code} required maxLength={EMPLOYEE_LIMITS.code} autoComplete="off" spellCheck={false} help="Must be unique in your organization." {...bind('code')} />
-      <Select
-        label={labels.department}
-        required
-        emptyLabel={`Choose a ${labels.department.toLowerCase()}`}
-        options={departmentOptions}
-        disabled={lookupsDisabled}
-        help={departmentHelp}
-        {...bind('departmentId')}
-      />
-      <Select
-        label={labels.designation}
-        required
-        emptyLabel={`Choose a ${labels.designation.toLowerCase()}`}
-        options={designationOptions}
-        disabled={lookupsDisabled}
-        help={designationHelp}
-        {...bind('designationId')}
-      />
+      <PlacementFields labels={labels} value={{ departmentId: values.departmentId, designationId: values.designationId }} errors={errors} onChange={onChange} />
       <Input label={labels.email} required type="email" inputMode="email" autoComplete="off" spellCheck={false} maxLength={EMPLOYEE_LIMITS.email} {...bind('email')} />
       <PasswordInput
         label="Initial password"

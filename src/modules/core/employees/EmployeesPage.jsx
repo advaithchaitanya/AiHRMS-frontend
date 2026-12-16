@@ -1,17 +1,18 @@
 /**
  * Purpose: Employee directory (V4.1, full width, no Setup sidebar): debounced server-side search by
- * name or code, the default columns (name with avatar and code, department, designation) linking to
- * each profile, pagination, and the Add employee action (enabled once the backend supports it and the
+ * name or code, sorting (?sort=), the default columns (name with avatar and code, department,
+ * designation, status) linking to each profile, pagination, and the Add employee action (enabled once the backend supports it and the
  * tenant has completed setup). Cells stay on one line and the table scrolls sideways, as in V4.1.
  * Shows genuine loading, empty, error and not-connected states.
  */
 import { Columns3, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { APP_PATHS } from '../../../app/config/appPaths.js'
 import { useSession } from '../../../auth/useSession.js'
 import { useDebounce } from '../../../shared/hooks/useDebounce.js'
 import { useApiQuery } from '../../../shared/hooks/useApiQuery.js'
+import { usePagedQuery } from '../../../shared/hooks/usePagedQuery.js'
 import { Button } from '../../../shared/ui/buttons/Button.jsx'
 import { Avatar } from '../../../shared/ui/data-display/Avatar.jsx'
 import { DataTable } from '../../../shared/ui/data-display/DataTable.jsx'
@@ -19,12 +20,14 @@ import { EmptyState } from '../../../shared/ui/feedback/EmptyState.jsx'
 import { ErrorState } from '../../../shared/ui/feedback/ErrorState.jsx'
 import { LoadingSpinner } from '../../../shared/ui/feedback/LoadingSpinner.jsx'
 import { useToast } from '../../../shared/ui/feedback/ToastProvider.jsx'
+import { controlClass } from '../../../shared/ui/inputs/FormField.jsx'
 import { SearchInput } from '../../../shared/ui/inputs/SearchInput.jsx'
 import { PageHeader } from '../../../shared/ui/layout/PageHeader.jsx'
 import { Pagination } from '../../../shared/ui/navigation/Pagination.jsx'
 import { formatPersonName, getInitials } from '../../../shared/utils/getInitials.js'
 import { employeeProfilePath } from '../paths.js'
 import { getSetupStatus } from '../setup/setup.api.js'
+import { EmploymentStatusTag } from './components/EmploymentStatusTag.jsx'
 import { AddEmployeeDrawer } from './creation/AddEmployeeDrawer.jsx'
 import { DIRECTORY_AVAILABLE, EMPLOYEE_CREATION_AVAILABLE, searchEmployees } from './employees.api.js'
 
@@ -45,7 +48,16 @@ const columns = [
   },
   { key: 'department', header: 'Department', className: 'whitespace-nowrap', render: (row) => row.department ?? <span className="text-ink-2">Not assigned</span> },
   { key: 'designation', header: 'Designation', className: 'whitespace-nowrap', render: (row) => row.designation ?? <span className="text-ink-2">Not assigned</span> },
+  { key: 'status', header: 'Status', className: 'whitespace-nowrap', render: (row) => <EmploymentStatusTag status={row.employmentStatus} /> },
 ]
+
+// The URL value of each sort order; the first is the default.
+const SORTS = {
+  name: { label: 'Name, A to Z', sort: { field: 'name', direction: 'asc' } },
+  '-name': { label: 'Name, Z to A', sort: { field: 'name', direction: 'desc' } },
+  code: { label: 'Code, ascending', sort: { field: 'employee_code', direction: 'asc' } },
+  '-code': { label: 'Code, descending', sort: { field: 'employee_code', direction: 'desc' } },
+}
 
 /** Why Add employee is disabled, or null when it can be used. */
 function addBlockedReason(setup) {
@@ -60,29 +72,21 @@ export function EmployeesPage() {
   const { tenant } = useSession()
   const toast = useToast()
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const [params, setParams] = useSearchParams()
+  const sortKey = Object.hasOwn(SORTS, params.get('sort') ?? '') ? params.get('sort') : 'name'
   const [adding, setAdding] = useState(false)
   const debouncedSearch = useDebounce(search.trim())
-  const query = useApiQuery((signal) => searchEmployees({ search: debouncedSearch, page }, signal), ['employees', tenant?.id, debouncedSearch, page])
+  const query = usePagedQuery((page, signal) => searchEmployees({ search: debouncedSearch, sort: SORTS[sortKey].sort, page }, signal), ['employees', tenant?.id, debouncedSearch, sortKey])
   const setup = useApiQuery((signal) => getSetupStatus(signal), ['setup', tenant?.id])
   const blockedReason = addBlockedReason(setup)
 
-  const data = query.data
-  const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
-
-  function handleSearch(text) {
-    setSearch(text)
-    setPage(1)
-  }
+  const { data, page, pageCount, setPage } = query
 
   function handleCreated(employee) {
     setAdding(false)
     toast.show(`${formatPersonName(employee)} added.`)
     query.reload()
   }
-
-  // A page can become out of range after records change; step back to the last real page.
-  if (data && page > pageCount) setPage(pageCount)
 
   let body
   if (query.loading && !data) body = <LoadingSpinner label="Loading employees…" />
@@ -133,9 +137,23 @@ export function EmployeesPage() {
             className="max-w-[560px] flex-1 basis-full rounded-lg sm:basis-72"
             label="Search employee name or code"
             value={search}
-            onChange={handleSearch}
+            onChange={setSearch}
             disabled={!DIRECTORY_AVAILABLE}
           />
+          <div className="w-44">
+            <select
+              aria-label="Sort employees"
+              className={controlClass(false)}
+              value={sortKey}
+              onChange={(event) => setParams(event.target.value === 'name' ? {} : { sort: event.target.value }, { replace: true })}
+            >
+              {Object.entries(SORTS).map(([value, { label }]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
           <Button icon={Columns3} disabled title="Column customization isn't available in this version.">
             Columns
           </Button>

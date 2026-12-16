@@ -1,0 +1,56 @@
+/**
+ * Purpose: Converts a field's stored value to what its form control edits and back to what the API
+ * takes (docs/API_CONTRACT.md §10), and checks it as the backend does. Files are handled separately.
+ */
+import { normalizeEmployeeReference } from '../../employee/employeeLookup.api.js'
+
+export const TEXT_VALUE_MAX = 2000
+const MAX_LENGTH = { TEXT: TEXT_VALUE_MAX, PHONE_NUMBER: 30, EMAIL: 254 }
+const PHONE_PATTERN = /^(?=(?:\D*\d){5})[\d +().-]+$/
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Whether FieldInput can edit this field. */
+export const isEditableField = (field) => field.type === 'EMPLOYEE' || (field.supported && field.kind !== 'relationship' && field.type !== 'FILE_UPLOAD')
+
+export const maxLengthOf = (field) => MAX_LENGTH[field.type]
+
+const pad = (number) => String(number).padStart(2, '0')
+
+/** UTC text → the local "YYYY-MM-DDTHH:MM[:SS]" of a datetime-local input. */
+function toLocalInput(raw) {
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) return ''
+  const seconds = date.getSeconds() ? `:${pad(date.getSeconds())}` : ''
+  return `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}${seconds}`
+}
+
+/** @returns {string | string[] | object | null}  option keys for MULTI_SELECT, a person for EMPLOYEE, text otherwise */
+export function toFormValue(field, raw) {
+  if (field.type === 'EMPLOYEE') return normalizeEmployeeReference(raw)
+  if (field.type === 'MULTI_SELECT') return Array.isArray(raw) ? raw : []
+  if (raw === null || raw === undefined) return ''
+  return field.type === 'DATE_TIME' ? toLocalInput(raw) : String(raw)
+}
+
+/** @returns {string | string[] | null}  null clears the value */
+export function toRequestValue(field, value) {
+  if (field.type === 'EMPLOYEE') return value?.id ?? null
+  if (field.type === 'MULTI_SELECT') return value.length ? [...value].sort() : null // order means nothing
+  const text = value.trim()
+  if (!text) return null
+  return field.type === 'DATE_TIME' ? new Date(text).toISOString() : text
+}
+
+export const isSameValue = (field, a, b) => JSON.stringify(toRequestValue(field, a)) === JSON.stringify(toRequestValue(field, b))
+
+/** What is wrong with a form value, or undefined. */
+export function fieldProblem(field, value) {
+  if (typeof value !== 'string' || !value.trim()) return undefined
+  const text = value.trim()
+  if (field.type === 'PHONE_NUMBER' && !PHONE_PATTERN.test(text)) return 'Enter a valid phone number: at least 5 digits, spaces and + - ( ) . only.'
+  if (field.type === 'EMAIL' && !EMAIL_PATTERN.test(text)) return 'Enter a valid email address, like name@company.com.'
+  return undefined
+}
+
+/** Fields of a form whose date or time is only half filled in: the browser reports those as empty. */
+export const incompleteFieldIds = (form) => [...form.elements].filter((element) => element.name && element.validity?.badInput).map((element) => element.name)
