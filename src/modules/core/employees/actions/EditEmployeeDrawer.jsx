@@ -1,11 +1,12 @@
 /**
- * Purpose: Edit employee drawer: every configured field except files, grouped as on the profile. Sends
- * only what changed. If the employee or a field changed meanwhile nothing is saved, and the draft stays
+ * Purpose: Edit employee drawer: every configured field, grouped as on the profile. Sends only what
+ * changed, new files included. If the employee or a field changed meanwhile nothing is saved, and the draft stays
  * until the administrator chooses to reload. The code and work email are sign-in names and stay fixed.
  */
 import { useState } from 'react'
 import { FieldInput } from '../../../../shared/domain/fields/components/FieldInput.jsx'
 import { changedValues, fieldProblems, isEditableField, toFormValue } from '../../../../shared/domain/fields/utils/fieldFormValues.js'
+import { uploadProblem } from '../../../../shared/domain/fields/utils/fileRules.js'
 import { STANDARD_FIELD_KEYS as K } from '../../../../shared/domain/employee/constants/standardEmployeeFields.js'
 import { useFocusInvalid } from '../../../../shared/hooks/useFocusInvalid.js'
 import { Input } from '../../../../shared/ui/inputs/Input.jsx'
@@ -47,7 +48,7 @@ export function EditEmployeeDrawer({ profile, sections, onClose, onReload, onSav
     const editable = groups.flatMap((section) => section.fields).filter((field) => !FIXED.has(field.id) && !isPlacement(field))
     const values = Object.fromEntries(editable.map((field) => [field.id, toFormValue(field, employeeFieldValue(field, profile))]))
     const placement = { departmentId: profile.department?.id ?? '', designationId: profile.designation?.id ?? '' }
-    return { profile, groups, editable, values, placement, hasFiles: sections.some((section) => section.type === 'fields' && section.fields.some((field) => field.type === 'FILE_UPLOAD')) }
+    return { profile, groups, editable, values, placement }
   })
   const [values, setValues] = useState(start.values)
   const [placement, setPlacement] = useState(start.placement)
@@ -95,6 +96,11 @@ export function EditEmployeeDrawer({ profile, sections, onClose, onReload, onSav
     }
     if (!dirty) {
       onClose()
+      return
+    }
+    const tooMuch = uploadProblem({ ...changes.standard, ...changes.values })
+    if (tooMuch) {
+      setFormError({ message: tooMuch })
       return
     }
     setSubmitting(true)
@@ -160,7 +166,6 @@ export function EditEmployeeDrawer({ profile, sections, onClose, onReload, onSav
           </section>
         ))}
       </div>
-      {start.hasFiles && <p className="text-xs text-ink-2">The photo and files can&apos;t be changed here yet.</p>}
     </Drawer>
   )
 }

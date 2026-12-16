@@ -17,6 +17,7 @@ const IDENTITY_VALUES = {
   [K.department]: (profile) => profile.department,
   [K.designation]: (profile) => profile.designation,
   [K.manager]: (profile) => profile.manager,
+  [K.photo]: (profile) => (profile.photoUrl ? [{ id: 'photo', name: 'Photo', url: profile.photoUrl }] : undefined), // as the files of a field
 }
 
 /** The stored value of one employee field: `values[field.id]` first, then the identity value. */

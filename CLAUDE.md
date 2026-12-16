@@ -78,12 +78,13 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
     - Renaming standard fields is gated by a backend gap (contract §6.1, `STANDARD_LABEL_EDITING_AVAILABLE`): the form works, and Save is disabled with the reason.
   - Employee profile at `/employees/:employeeId`: Profile view, plus Table view via `?view=table`. Every configured field and collection is shown, with "Not provided" or empty states. Values render through `shared/domain/fields` (`FieldValueRenderer`).
   - Employee actions (`modules/core/employees/actions/`): edit (only what changed, with the `revision` and each custom field's `version`), change status (asks `?preview=true` first) and reset password. `PlacementFields` is the department and designation pair of the add and edit forms.
-  - Field forms: `FieldInput` with `shared/domain/fields/utils/fieldFormValues.js` edits any configured field except files. `fieldProblems()` checks a form and `changedValues()` gives the `values` and `field_versions` to send.
+  - Field forms: `FieldInput` with `shared/domain/fields/utils/fieldFormValues.js` edits any configured field. `fieldProblems()` checks a form and `changedValues()` gives the `values` and `field_versions` to send.
+  - Files: `FileInput` picks them, `fileRules.js` holds the limits, `FieldFiles` views and downloads. Put the `File` itself in the request body: `httpClient` sends any body that holds one as form-data. Leaving a stored file out of a field's list deletes it for good.
   - Collection records (`modules/core/employees/records/`): `CollectionRecords` lists, adds, edits, archives and restores the records of one category, as cards or as a table. Each record has its own `revision`.
   - Every `*_AVAILABLE` flag is true except branding and standard label editing.
 - **Deferred:**
-  - Bulk import, documents, export, directory filters and columns.
-  - Saving standard field labels (backend gap), storing employee files, field version history, and the branding editor.
+  - Bulk import, export, directory filters and columns.
+  - Saving standard field labels (backend gap), field version history, and the branding editor.
   - A route-level unsaved-changes blocker for full pages (`useUnsavedChanges` is ready).
   - Tests and linting (no test runner or ESLint is installed).
 - **Waiting on the backend:** branding, directory filters and custom columns, editing organisation details, and renaming standard fields.

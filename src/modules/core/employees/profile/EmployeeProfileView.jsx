@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { cx } from '../../../../shared/utils/cx.js'
 import { CollectionRecords } from '../records/CollectionRecords.jsx'
+import { employeeFilePath } from '../employees.api.js'
 import { employeeFieldValue } from '../utils/resolveProfileSections.js'
 import { FieldGrid } from './FieldGrid.jsx'
 
@@ -62,7 +63,7 @@ export function EmployeeProfileView({ sections, profile, reloading, onReload }) 
               {section.title}
             </h2>
             {section.type === 'fields' ? (
-              <FieldGrid fields={section.fields} valueOf={(field) => employeeFieldValue(field, profile)} />
+              <FieldGrid fields={section.fields} valueOf={(field) => employeeFieldValue(field, profile)} filePath={employeeFilePath(profile.id)} />
             ) : (
               <CollectionRecords employeeId={profile.id} section={section} layout="cards" reloading={reloading} onReload={onReload} />
             )}

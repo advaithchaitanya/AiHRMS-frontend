@@ -1,6 +1,6 @@
 /**
  * Purpose: The error line of an edit drawer. When the record changed or was archived meanwhile, it adds a
- * button that loads it again; until then, everything typed stays in the form.
+ * button that loads it again; until then, everything typed or chosen stays in the form.
  */
 import { isStale } from '../../../shared/api/apiError.js'
 
@@ -14,7 +14,7 @@ export function SaveError({ error, stale = isStale(error), what = 'the list', on
       {stale ? error.message.replace(/\.$/, '') : error.message}
       {stale && (
         <>
-          {'. What you typed is still here. '}
+          {'. Your changes are still here. '}
           <button type="button" className="font-semibold text-primary hover:underline" onClick={onReload}>
             Discard it and reload {what}
           </button>

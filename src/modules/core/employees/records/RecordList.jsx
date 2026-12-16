@@ -8,13 +8,16 @@ import { formatDate } from '../../../../shared/utils/formatDate.js'
 import { actionsColumn, archivedColumn } from '../../components/recordColumns.jsx'
 import { employeeProfilePath } from '../../paths.js'
 import { FieldGrid } from '../profile/FieldGrid.jsx'
+import { recordFilePath } from './records.api.js'
 
 /**
- * @param {{ layout: 'cards'|'table', section: object, records: object[], firstNumber?: number, archived?: boolean, busy?: boolean,
+ * @param {{ layout: 'cards'|'table', employeeId: string, section: object, records: object[], firstNumber?: number, archived?: boolean, busy?: boolean,
  *           empty: import('react').ReactNode, renderActions?: (record: object, number: number) => import('react').ReactNode }} props
  *   firstNumber: the number of the first record shown, on a later page.
  */
-export function RecordList({ layout, section, records, firstNumber = 1, archived = false, busy, empty, renderActions }) {
+export function RecordList({ layout, employeeId, section, records, firstNumber = 1, archived = false, busy, empty, renderActions }) {
+  const filePath = (record) => recordFilePath({ employeeId, categoryId: section.categoryId }, record)
+
   if (layout === 'table') {
     const rows = records.map((record, index) => ({ ...record, number: firstNumber + index }))
     const columns = [
@@ -23,7 +26,7 @@ export function RecordList({ layout, section, records, firstNumber = 1, archived
         key: field.id,
         header: field.label,
         className: 'min-w-40',
-        render: (row) => <FieldValueRenderer field={field} value={row.values[field.id]} employeeLink={employeeProfilePath} />,
+        render: (row) => <FieldValueRenderer field={field} value={row.values[field.id]} employeeLink={employeeProfilePath} filePath={filePath(row)} />,
       })),
       ...(archived ? [archivedColumn] : []),
       ...(renderActions ? [actionsColumn((row) => renderActions(row, row.number))] : []),
@@ -45,7 +48,7 @@ export function RecordList({ layout, section, records, firstNumber = 1, archived
               </p>
               {renderActions && <div className="flex">{renderActions(record, number)}</div>}
             </div>
-            <FieldGrid fields={section.fields} valueOf={(field) => record.values[field.id]} />
+            <FieldGrid fields={section.fields} valueOf={(field) => record.values[field.id]} filePath={filePath(record)} />
           </li>
         )
       })}

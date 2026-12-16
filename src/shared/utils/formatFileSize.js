@@ -11,5 +11,5 @@ export function formatFileSize(bytes) {
     value /= 1024
     unit += 1
   }
-  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
+  return `${value >= 10 ? Math.round(value) : Number(value.toFixed(1))} ${units[unit]}`
 }

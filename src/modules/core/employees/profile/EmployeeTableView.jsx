@@ -5,6 +5,7 @@
 import { DataTable } from '../../../../shared/ui/data-display/DataTable.jsx'
 import { FieldValueRenderer } from '../../../../shared/domain/fields/components/FieldValueRenderer.jsx'
 import { employeeProfilePath } from '../../paths.js'
+import { employeeFilePath } from '../employees.api.js'
 import { CollectionRecords } from '../records/CollectionRecords.jsx'
 import { employeeFieldValue } from '../utils/resolveProfileSections.js'
 
@@ -14,7 +15,7 @@ function FieldsTable({ section, profile }) {
       caption={section.title}
       columns={[
         { key: 'label', header: 'Field', headerClassName: 'w-1/3', className: 'font-medium text-ink-2 [overflow-wrap:anywhere]', render: (field) => field.label },
-        { key: 'value', header: 'Value', render: (field) => <FieldValueRenderer field={field} value={employeeFieldValue(field, profile)} employeeLink={employeeProfilePath} /> },
+        { key: 'value', header: 'Value', render: (field) => <FieldValueRenderer field={field} value={employeeFieldValue(field, profile)} employeeLink={employeeProfilePath} filePath={employeeFilePath(profile.id)} /> },
       ]}
       rows={section.fields}
       getRowKey={(field) => field.id}

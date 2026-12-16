@@ -4,12 +4,12 @@
  * nothing typed or picked here is saved or uploaded.
  */
 import { FileUp } from 'lucide-react'
+import { acceptOf } from '../../../../shared/domain/fields/utils/fileRules.js'
 import { controlClass } from '../../../../shared/ui/inputs/FormField.jsx'
 
 const INPUT_TYPES = { DATE: 'date', DATE_TIME: 'datetime-local', TIME: 'time', EMAIL: 'email', PHONE_NUMBER: 'tel' }
 const PLACEHOLDERS = { EMAIL: 'name@company.com', PHONE_NUMBER: 'Phone number' }
 const PICK_PROMPTS = { EMPLOYEE: 'Select an employee', DEPARTMENT: 'Select a department', DESIGNATION: 'Select a designation' }
-const ACCEPT = { PDF: '.pdf,application/pdf', JPEG: '.jpg,.jpeg,image/jpeg', PNG: '.png,image/png' }
 
 function FilePreview({ title, settings }) {
   const multiple = settings?.mode === 'MULTI'
@@ -26,7 +26,7 @@ function FilePreview({ title, settings }) {
         type="file"
         aria-label={`${title} (preview)`}
         multiple={multiple}
-        accept={(settings?.allowedTypes ?? []).map((type) => ACCEPT[type]).filter(Boolean).join(',') || undefined}
+        accept={acceptOf(settings?.allowedTypes ?? []) || undefined}
         className="mt-2 w-full text-xs text-ink-2"
       />
     </div>

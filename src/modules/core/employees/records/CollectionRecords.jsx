@@ -34,6 +34,7 @@ function ArchivedRecords({ employeeId, section, layout, version, onRestore }) {
     <>
       <RecordList
         layout={layout}
+        employeeId={employeeId}
         section={section}
         records={data.items}
         firstNumber={(page - 1) * data.pageSize + 1}
@@ -95,7 +96,7 @@ export function CollectionRecords({ employeeId, section, layout, reloading, onRe
             icon={Plus}
             aria-label={`Add ${section.title} record`}
             disabled={!editable}
-            title={editable ? undefined : "This category has only file fields, and files can't be added yet."}
+            title={editable ? undefined : "This category has no fields that can be filled in here."}
             onClick={() => open('form')}
           >
             Add record
@@ -106,6 +107,7 @@ export function CollectionRecords({ employeeId, section, layout, reloading, onRe
       {view === 'active' ? (
         <RecordList
           layout={layout}
+          employeeId={employeeId}
           section={section}
           records={section.records}
           renderActions={RECORDS_AVAILABLE ? renderActions : undefined}

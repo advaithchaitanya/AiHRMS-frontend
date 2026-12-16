@@ -10,6 +10,7 @@
 import { endpointUnavailable } from '../../../shared/api/apiError.js'
 import { http, toQueryString } from '../../../shared/api/httpClient.js'
 import { normalizeEmployeeReference } from '../../../shared/domain/employee/employeeLookup.api.js'
+import { isPhoto } from '../../../shared/domain/fields/utils/fileRules.js'
 
 export const DIRECTORY_AVAILABLE = true
 export const EMPLOYEE_CREATION_AVAILABLE = true
@@ -115,6 +116,12 @@ export async function getEmployeeProfile(employeeId, signal) {
   }
 }
 
+/** The path of a file of an employee field, or of the photo, for FieldValueRenderer. */
+export const employeeFilePath = (employeeId) => (field, file) => {
+  const employee = `/core/employees/${encodeURIComponent(employeeId)}`
+  return isPhoto(field) ? `${employee}/photo` : `${employee}/files/${encodeURIComponent(field.id)}/${encodeURIComponent(file.id)}`
+}
+
 /**
  * PATCH /core/employees/:id with only what changed, plus the revision the edit started from.
  * 400 VALIDATION_ERROR (details.fields by column or field id); 409 CONFLICT when the employee, or the
@@ -122,6 +129,7 @@ export async function getEmployeeProfile(employeeId, signal) {
  * @param {{ id: string, revision: string }} employee
  * @param {{ standard: Record<string, unknown>, values: Record<string, unknown>, versions: Record<string, number> }} changes
  *   standard: by column. values: custom fields by id, with the version of each in versions. null clears.
+ *   A File among them is uploaded with the save; a stored file left out of its field's list is deleted for good.
  */
 export async function updateEmployee(employee, { standard, values, versions }) {
   if (!EMPLOYEE_EDITING_AVAILABLE) return endpointUnavailable('Editing employees')

@@ -22,7 +22,7 @@ function optionFor(field, key) {
 
 /**
  * @returns {{ kind: 'missing' } | { kind: 'text', text: string, note?: string } | { kind: 'tags', items: { label: string, note: string|null }[] }
- *   | { kind: 'files', files: { id: string, name: string, sizeBytes: number|null }[] } | { kind: 'employee', person: object }
+ *   | { kind: 'files', files: { id: string, name: string, sizeBytes: number|null, url?: string }[] } | { kind: 'employee', person: object }
  *   | { kind: 'unsupported' }}
  */
 export function normalizeFieldValue(field, raw) {
@@ -62,7 +62,7 @@ export function normalizeFieldValue(field, raw) {
       return Array.isArray(raw) ? { kind: 'tags', items: raw.map((key) => optionFor(field, key)) } : { kind: 'unsupported' }
     case 'FILE_UPLOAD': {
       const list = (Array.isArray(raw) ? raw : [raw]).filter((file) => file?.id)
-      return list.length ? { kind: 'files', files: list.map((file) => ({ id: file.id, name: file.name ?? 'Unnamed file', sizeBytes: file.size ?? null })) } : { kind: 'missing' }
+      return list.length ? { kind: 'files', files: list.map((file) => ({ id: file.id, name: file.name ?? 'Unnamed file', sizeBytes: file.size ?? null, url: file.url })) } : { kind: 'missing' }
     }
     default:
       return { kind: 'unsupported' }

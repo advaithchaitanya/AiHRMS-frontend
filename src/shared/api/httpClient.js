@@ -32,16 +32,29 @@ export function onSessionProblem(listener) {
   }
 }
 
+/** JSON, or form-data when the body holds files: one part per file, and the JSON in `data` naming the part where each belongs. */
+function encodeBody(body) {
+  const files = []
+  const json = JSON.stringify(body, (key, value) => (value instanceof File ? { upload: `file${files.push(value)}` } : value))
+  if (files.length === 0) return { body: json, headers: { 'Content-Type': 'application/json' } }
+  const form = new FormData()
+  form.append('data', json)
+  files.forEach((file, index) => form.append(`file${index + 1}`, file))
+  return { body: form } // the browser sets the type itself, with the boundary
+}
+
+const networkError = () => new ApiError({ status: 0, code: ERROR_CODES.NETWORK_ERROR, message: 'Cannot reach the server. Check your connection and try again.' })
+
 const isSessionProblem = (status, code) => (status === 401 && code !== ERROR_CODES.INVALID_CREDENTIALS) || code === ERROR_CODES.PASSWORD_CHANGE_REQUIRED
 
 /**
  * @param {string} path  path below the API base, e.g. '/departments'
- * @param {{ method?: string, body?: unknown, signal?: AbortSignal, reportSession?: boolean }} [options]
- *   body: a FormData is sent as multipart/form-data, anything else as JSON.
+ * @param {{ method?: string, body?: unknown, as?: 'json'|'blob', signal?: AbortSignal, reportSession?: boolean }} [options]
+ *   body: sent as JSON, or as form-data when it holds a File anywhere. as: 'blob' for a file.
  *   reportSession: false for the session check itself, whose 401 is an answer, not a problem.
  */
-export async function request(path, { method = 'GET', body, signal, reportSession = true } = {}) {
-  const isForm = body instanceof FormData
+export async function request(path, { method = 'GET', body, as = 'json', signal, reportSession = true } = {}) {
+  const encoded = body === undefined ? {} : encodeBody(body)
   let response
   try {
     response = await fetch(`${BASE_URL}${path}`, {
@@ -50,20 +63,24 @@ export async function request(path, { method = 'GET', body, signal, reportSessio
       // Session cookie (httpOnly) travels with every request; no token is stored in the browser.
       credentials: 'include',
       headers: {
-        Accept: 'application/json',
+        Accept: as === 'blob' ? '*/*' : 'application/json',
         // Cross-site forms cannot set custom headers, so the backend can use it as a CSRF check.
         'X-Requested-With': 'XMLHttpRequest',
-        // For FormData the browser sets the type itself, with the boundary.
-        ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
+        ...encoded.headers,
       },
-      body: body === undefined || isForm ? body : JSON.stringify(body),
+      body: encoded.body,
     })
   } catch (err) {
     if (err?.name === 'AbortError') throw err
-    throw new ApiError({ status: 0, code: ERROR_CODES.NETWORK_ERROR, message: 'Cannot reach the server. Check your connection and try again.' })
+    throw networkError()
   }
 
   if (response.status === 204) return null
+  if (as === 'blob' && response.ok) {
+    return response.blob().catch((err) => {
+      throw err?.name === 'AbortError' ? err : networkError() // the connection broke half-way
+    })
+  }
 
   const text = await response.text()
   let data = null
