@@ -9,7 +9,6 @@ Purpose: the working rules and architecture of the HRMS tenant-admin portal (V4.
 - No lint or test scripts exist yet (no ESLint, no test runner). `npm run build` is the only automated check.
 - Env (names only): `VITE_API_BASE_URL`, `DEV_API_PROXY_TARGET`. See `.env.example`; local values go in `.env.local`, which is git-ignored. Never put secrets in env files.
 - `.gitignore` excludes dependencies, `dist/`, every `.env*` except `.env.example`, credentials, logs and local test artifacts.
-- Git is not on PATH on this machine. This folder is not a git repository yet.
 - `src/modules/Onboarding/` is an empty directory, and Git does not track empty directories. Recreate it after a clone if the folder must exist; never add a placeholder file.
 - Never commit, push or deploy without an explicit instruction.
 
@@ -40,8 +39,10 @@ src/main.jsx                  mounts AppProviders + RouterProvider, imports glob
 src/app/                      shell: router, providers, layouts (TenantAdminLayout, AuthLayout),
                               navigation (PrimarySidebar, SecondarySidebar, TopHeader, AccountMenu,
                               navigation.config), home/, branding/, config/ (appPaths, moduleRegistry)
-src/auth/                     session.api (gated), SessionProvider, useSession, LoginPage, RequireTenantAdmin
-src/shared/api/               httpClient (cookies + X-Requested-With), apiError (ApiError, endpointUnavailable)
+src/auth/                     session.api, SessionProvider, useSession, LoginPage, RequireTenantAdmin, change password
+                              (useChangePassword + ChangePasswordDrawer, RequiredPasswordChange)
+src/shared/api/               httpClient (cookies + X-Requested-With, JSON or FormData, onSessionProblem), apiError
+                              (ApiError, endpointUnavailable)
 src/shared/ui/                generic primitives: buttons, inputs, layout, navigation, overlays
                               (Drawer, Modal, ConfirmDialog with focus trap), data-display, feedback
 src/shared/domain/            shared read contracts: tenant-configuration (api + normalizer),
@@ -58,11 +59,12 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
   - Only Core is registered in `moduleRegistry.js`.
 - **URLs** come from `APP_PATHS` and `CORE_PATHS` (and their builders); never hand-write them.
 - **Adapters** (`*.api.js`) do the HTTP work and normalize snake_case wire data into camelCase objects. Nothing else touches wire keys.
+- **Session problems** are handled in one place: `httpClient` reports a 401 (or 403 `PASSWORD_CHANGE_REQUIRED`) and `SessionProvider` checks the session again. Pages never redirect to sign-in themselves.
 - **Signing out** unmounts the signed-in tree. That cancels in-flight queries and drops tenant state, and queries are keyed by tenant id.
 
 ## What exists vs. what is deferred
 - **Built:**
-  - Login: work email + password, validation, no double submit.
+  - Login: work email + password, validation, no double submit. Session expiry, change password and forced change of a temporary password.
   - Protected shell: collapsible primary sidebar; Setup sidebar shown only under `/setup`, which becomes a select on small screens.
   - Home: company card, greeting, quick access.
   - Setup overview, departments, designations (search, table, add/edit drawers with dirty-close confirmation), employee and collection field read views, and the employee directory (search, pagination).
@@ -70,13 +72,10 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
   - Field editors (`employee-configuration/components/`, adapter `fieldConfiguration.api.js`): add and edit custom employee fields, add collection categories, add and edit collection fields. They include options, file upload settings (single/multiple, file types, size limits), a live preview, free-slot types and confirmation when existing values are affected. Standard fields open an Edit standard field drawer for the display label.
     - Two of these save actions are gated by backend gaps (contract §6.1): `STANDARD_LABEL_EDITING_AVAILABLE` (renaming standard fields) and `FILE_FIELD_CREATION_AVAILABLE` (creating file upload fields). Their forms work, and Save is disabled with the reason.
   - Employee profile at `/employees/:employeeId`: Profile view, plus Table view via `?view=table`. Every configured field and collection is shown, with "Not provided" or empty states. Values render through `shared/domain/fields` (`FieldValueRenderer`).
-  - **All of them are gated** until the backend ships their endpoints. Employee creation is additionally blocked on the session (contract §9.1).
+  - Every `*_AVAILABLE` flag is true except branding, standard label editing and file field creation.
 - **Deferred:**
   - Employee editing and bulk import, documents, export, directory filters and columns.
   - Saving standard field labels and file upload fields (backend gaps), storing employee files, field archive/restore/clear, category rename, the branding editor, and the employee lookup picker for department heads.
   - A route-level unsaved-changes blocker for full pages (`useUnsavedChanges` is ready).
   - Tests and linting (no test runner or ESLint is installed).
-- **Backend dependencies** (all in `docs/API_CONTRACT.md`; `nxt_hrms_backend` serves only `GET /api/v1/health`):
-  - The session (`/auth/login`, `/auth/session`, `/auth/logout`) plus its `auth_session` migration. Nothing is usable until it exists, and employee creation must not ship before it.
-  - Core endpoints: departments, designations, lookups, configuration, setup state, employee search, creation and profile.
-  - Decisions needing sign-off (§2): global email uniqueness for email sign-in, re-adding the optional `designation.department_id`, and schema for setup state and branding.
+- **Waiting on the backend:** branding, directory filters and custom columns, editing organisation details, and renaming standard fields.

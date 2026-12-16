@@ -39,6 +39,7 @@ No lint or test scripts exist yet.
 ## What is implemented
 
 - **Sign-in:** work email and password, with validation and no double submit. A route guard limits the portal to tenant administrators.
+- **Session:** when it ends, the portal goes to sign-in and returns to the same page afterwards. The password can be changed from the header, and a temporary password must be replaced before anything else.
 - **App shell:** a collapsible primary sidebar, a Setup sidebar, the header and the account menu.
 - **Home:** company card, greeting and quick access.
 - **Setup:**

@@ -1,9 +1,10 @@
 /**
- * Purpose: Header account cluster (V4.1 .header-profile): the administrator's name and avatar and
- * the sign-out action. Reports a failed server sign-out instead of pretending it succeeded.
+ * Purpose: Header account cluster (V4.1 .header-profile): the administrator's name and avatar,
+ * changing the password and signing out. Reports a failed server sign-out instead of pretending it succeeded.
  */
-import { LogOut } from 'lucide-react'
+import { KeyRound, LogOut } from 'lucide-react'
 import { useState } from 'react'
+import { ChangePasswordDrawer } from '../../auth/ChangePasswordDrawer.jsx'
 import { useSession } from '../../auth/useSession.js'
 import { IconButton } from '../../shared/ui/buttons/IconButton.jsx'
 import { Avatar } from '../../shared/ui/data-display/Avatar.jsx'
@@ -14,6 +15,7 @@ export function AccountMenu() {
   const { user, signOut } = useSession()
   const toast = useToast()
   const [pending, setPending] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
   const name = formatPersonName(user) || user?.email
 
   async function handleSignOut() {
@@ -33,7 +35,9 @@ export function AccountMenu() {
         {name}
       </span>
       <Avatar initials={getInitials(user?.firstName, user?.lastName)} photoUrl={user?.photoUrl} name={name} />
+      <IconButton icon={KeyRound} label="Change password" onClick={() => setChangingPassword(true)} />
       <IconButton icon={LogOut} label="Sign out" onClick={handleSignOut} disabled={pending} />
+      {changingPassword && <ChangePasswordDrawer onClose={() => setChangingPassword(false)} />}
     </div>
   )
 }

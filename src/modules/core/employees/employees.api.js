@@ -19,9 +19,9 @@ export const DIRECTORY_PAGE_SIZE = 25
 
 /**
  * Column limits from 0002_v1_schema.sql (names varchar(100), code varchar(100), office_email
- * varchar(254)). bcrypt only uses the first 72 bytes of a password, so longer ones are rejected.
+ * varchar(254)). Password rules: shared/domain/employee/passwordRules.js.
  */
-export const EMPLOYEE_LIMITS = Object.freeze({ name: 100, code: 100, email: 254, passwordMin: 12, passwordMaxBytes: 72 })
+export const EMPLOYEE_LIMITS = Object.freeze({ name: 100, code: 100, email: 254 })
 
 const ref = (item) => (item?.id ? { id: item.id, name: item.name ?? '' } : null)
 
@@ -31,6 +31,7 @@ function normalizeRow(item) {
   return {
     ...person,
     photoUrl: item.photo_url ?? null,
+    employmentStatus: item.employment_status ?? null,
     department: item.department?.name ?? null,
     designation: item.designation?.name ?? null,
   }
@@ -87,7 +88,8 @@ export const CREATION_FIELD_MAP = Object.freeze({
 
 /**
  * GET /core/employees/:id → identity, `values` keyed by field definition id (only authorized fields;
- * missing key = not provided) and `collections: [{ category_id, records: [{ id, values }] }]`.
+ * missing key = not provided) and `collections: [{ category_id, records: [{ id, revision, values }] }]`.
+ * Every edit sends back the `revision` (employee or record) it started from.
  */
 export async function getEmployeeProfile(employeeId, signal) {
   if (!PROFILE_AVAILABLE) return endpointUnavailable('Employee profiles')
@@ -95,6 +97,8 @@ export async function getEmployeeProfile(employeeId, signal) {
   const person = normalizeEmployeeReference(data)
   return {
     ...person,
+    revision: data.revision ?? null,
+    employmentStatus: data.employment_status ?? null,
     email: data.office_email ?? '',
     photoUrl: data.photo_url ?? null,
     department: ref(data.department),
@@ -104,7 +108,7 @@ export async function getEmployeeProfile(employeeId, signal) {
     collections: Object.fromEntries(
       (Array.isArray(data.collections) ? data.collections : []).map((category) => [
         category.category_id,
-        (category.records ?? []).filter((record) => record?.id).map((record) => ({ id: record.id, values: record.values ?? {} })),
+        (category.records ?? []).filter((record) => record?.id).map((record) => ({ id: record.id, revision: record.revision ?? null, values: record.values ?? {} })),
       ]),
     ),
   }

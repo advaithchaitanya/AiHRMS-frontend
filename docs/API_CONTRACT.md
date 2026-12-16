@@ -30,10 +30,12 @@ Set a flag to `true` only once the endpoint behind it is deployed and matches th
 
 - **Base path:** `/api/v1`. The frontend reads it from `VITE_API_BASE_URL`, and the Vite dev server proxies `/api` to `DEV_API_PROXY_TARGET`.
 - **Wire format:** JSON with snake_case keys. Adapters convert to camelCase, and nothing else in the frontend sees wire keys.
-- **Errors:** `{ "error": { "code", "message", "details"? } }`.
-  - Codes: `VALIDATION_ERROR` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `PAYLOAD_TOO_LARGE` 413, `INTERNAL_ERROR` 500, `SERVICE_UNAVAILABLE` 503.
-  - Additional codes requested by this contract: `INVALID_CREDENTIALS` 401, `RATE_LIMITED` 429, `SETUP_INCOMPLETE` 409.
-- **Field errors:** `details.fields` is `{ "<request_field>": "<human message>" }`. The forms show each message under its field and keep the user's draft.
+- **Errors:** `{ "error": { "code", "message", "details"?, "requestId" } }`. Screens show `requestId` as a reference for 5xx errors.
+  - Codes: `VALIDATION_ERROR` 400, `UNAUTHORIZED` 401, `INVALID_CREDENTIALS` 401, `FORBIDDEN` 403, `PASSWORD_CHANGE_REQUIRED` 403, `NOT_FOUND` 404, `CONFLICT` 409, `SETUP_INCOMPLETE` 409, `PAYLOAD_TOO_LARGE` 413, `RATE_LIMITED` 429, `INTERNAL_ERROR` 500, `SERVICE_UNAVAILABLE` 503. The general API adds its own 409 codes (§6.1).
+- **Field errors** come in two shapes, and `ApiError.fieldErrors` reads both. The forms show each message under its field and keep the user's draft.
+  - `/core/...`: `details.fields` is `{ "<request_field>": "<human message>" }`.
+  - The general API (`/auth/change-password`, `/employee-fields`, ...): `details` is `[{ "path", "message" }]`.
+- **Requests with files** are `multipart/form-data`: pass a `FormData` as the body and `httpClient` sends it as it is.
 - **Auth on every request:** the browser sends the session cookie (`credentials: 'include'`) and the header `X-Requested-With: XMLHttpRequest`.
   - The backend must reject state-changing requests that lack the header; this is the CSRF check.
   - The backend must derive the tenant from the session only, never from a request field.
@@ -49,35 +51,30 @@ Set a flag to `true` only once the endpoint behind it is deployed and matches th
 | Sign in | `POST /auth/login` | `{ email, password }` | 200 + session body, sets cookie | 400 `VALIDATION_ERROR`, 401 `INVALID_CREDENTIALS` (same message for unknown email and wrong password), 403 `FORBIDDEN` (not allowed in the admin portal), 429 `RATE_LIMITED` |
 | Restore | `GET /auth/session` | none | 200 + session body | 401 `UNAUTHORIZED` when signed out (the frontend treats this as "signed out", not as an error) |
 | Sign out | `POST /auth/logout` | none | 204, clears cookie | none (idempotent) |
+| Change own password | `POST /auth/change-password` | `{ currentPassword, newPassword }` | 204 + a new session cookie. Every other session and API token of the administrator ends | 400 `VALIDATION_ERROR` on `currentPassword` or `newPassword` |
 
 Session body:
 
 ```json
 {
   "user": { "id": "uuid", "first_name": "…", "middle_name": null, "last_name": "…",
-            "office_email": "…", "photo_url": null, "is_tenant_admin": true },
+            "office_email": "…", "photo_url": null, "is_tenant_admin": true,
+            "password_change_required": false },
   "tenant": { "id": "uuid", "name": "…", "code": "…" }
 }
 ```
 
-Agreed session design, which still needs a migration:
+- **Session ended:** any 401 except `INVALID_CREDENTIALS` makes the frontend ask `GET /auth/session` once. If that is 401 too, it goes to sign-in, says the session has ended and returns to the same page after sign-in.
+- **Temporary password** (after an administrator's reset): `password_change_required` is true, and every route except the session check, change password and sign-out answers 403 `PASSWORD_CHANGE_REQUIRED`. The frontend shows only the change-password screen until it is done.
+- **Password rules:** at least 12 characters, at most 72 bytes, no leading or trailing space, not the email or the employee code, and different from the current one. The frontend checks them too (`src/shared/domain/employee/passwordRules.js`).
+- The session is a random token in an `HttpOnly` cookie. The frontend never stores tokens and never sees a password after submitting it.
 
-- `auth_session` table holding a random opaque token. The database stores only its hash.
-- The token travels in an `HttpOnly; Secure; SameSite=Lax` cookie.
-- Sessions expire server-side and are deleted on logout.
+## 2. Differences settled with the backend
 
-The frontend never stores tokens and never sees the password after submitting it.
-
-## 2. Conflicts with accepted backend decisions (need approval before implementing)
-
-1. **Login identifier.** `docs/decisions.md` accepts login by tenant code and employee code, with `office_email` unique **per tenant**. The approved V4.1 UI signs in with **work email and password**.
-   - Agreed resolution: make `LOWER(office_email)` globally unique, and add `resolve_login_tenant_id(email)`, a SECURITY DEFINER function returning only the tenant id.
-   - This reverses an accepted decision and needs a migration plus sign-off.
-2. **Designation ↔ department.** `decisions.md` removed `designation.department_id` ("designations are company-wide"). The V4.1 UI and the master prompt show an *optional* associated department.
-   - Agreed resolution: re-add a nullable `designation.department_id` with a composite FK `(tenant_id, department_id)`.
-   - Until it exists, the backend may omit `department` from responses; the frontend then shows "Unassigned".
-3. **Branding and setup state** have no tables. Both need schema additions (§7, §8) that are deferred and not approved.
-4. **Custom decimal slots.** `custom_decimal_field_1..3` exist in the schema but are not one of the nine approved configurable types. The configuration endpoint must not offer them until a type is approved.
+1. **Sign-in** uses the work email, which is unique across all companies.
+2. **Designation and department:** `designation.department_id` is optional; null fits any department.
+3. **Setup progress** is stored per company (§7). **Branding** waits on the backend (§8).
+4. **Decimal fields** aren't offered: the configuration endpoint leaves them out.
 
 ## 3. Department head nullability
 
@@ -161,7 +158,8 @@ FieldDefinition = {
   "kind": "standard | custom | relationship",
   "type": "TEXT | DATE | DATE_TIME | TIME | FILE_UPLOAD | DROP_DOWN | MULTI_SELECT | PHONE_NUMBER | EMAIL (relationship: EMPLOYEE | DEPARTMENT | DESIGNATION)",
   "options": [{ "key", "label", "is_active" }],
-  "file_upload_config": { "mode": "SINGLE | MULTI", "allowed_types": [], "max_file_size_bytes", "max_total_size_bytes" } | null
+  "file_upload_config": { "mode": "SINGLE | MULTI", "allowed_types": [], "max_file_size_bytes", "max_total_size_bytes" } | null,
+  "version": "number that goes up with every edit; null for standard fields. Sent back with a value (field_versions)"
 }
 ```
 
@@ -250,8 +248,6 @@ response { "items": [{ "id", "first_name", "middle_name", "last_name", "employee
 
 ### 9.1 Create employee
 
-**Backend blocker.** Creation needs an authenticated tenant administrator (§1). No session exists yet, so there is nothing to authorize the request or to derive the tenant from. The endpoint must not ship before §1. Until then, Add employee stays disabled with its reason, and nothing is sent.
-
 `POST /core/employees`:
 
 ```json
@@ -287,10 +283,11 @@ The frontend maps `details.fields` keys to the form fields, keeps the draft on a
 
 ```json
 { "id", "first_name", "middle_name", "last_name", "employee_code", "office_email", "photo_url",
+  "revision", "employment_status": "ACTIVE | INACTIVE | EXITED",
   "department": { "id", "name" } | null, "designation": { "id", "name" } | null,
   "manager": { "id", "first_name", "middle_name", "last_name", "employee_code" } | null,
   "values": { "<field definition id>": <encoded value> },
-  "collections": [{ "category_id", "records": [{ "id", "values": { "<field definition id>": <encoded value> } }] }] }
+  "collections": [{ "category_id", "records": [{ "id", "revision", "values": { "<field definition id>": <encoded value> } }] }] }
 ```
 
 - **404 rule:** an employee who doesn't exist or belongs to another tenant answers 404.
@@ -307,10 +304,11 @@ The frontend maps `details.fields` keys to the form fields, keeps the draft on a
   | TIME | `HH:MM` |
   | DROP_DOWN | option key |
   | MULTI_SELECT | array of option keys |
-  | FILE_UPLOAD | `{ id, name, size_bytes }`, or an array of them in MULTI mode |
+  | FILE_UPLOAD | array of `{ id, name, type: "PDF" \| "JPEG" \| "PNG", size }` (`size` in bytes), also in SINGLE mode |
   | EMPLOYEE reference | the §5 reference shape |
   | DEPARTMENT and DESIGNATION references | `{ id, name }` |
 
+- **`revision`** (of the employee, and of each record) is opaque text. An edit sends back the one it started from; if it changed meanwhile, the answer is 409.
 - **Unknown values:** option keys that no longer exist are shown with "(no longer an option)".
 - **Collections:** a category with no records may be omitted or sent with an empty `records`.
 

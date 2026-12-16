@@ -3,11 +3,11 @@
  * designation-department compatibility, password rules). The backend repeats every check and
  * also enforces uniqueness, which the browser cannot know.
  */
+import { passwordProblem } from '../../../../shared/domain/employee/passwordRules.js'
 import { isDesignationCompatible } from '../../../../shared/domain/organization/organizationLookup.api.js'
 import { EMPLOYEE_LIMITS } from '../employees.api.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const byteLength = (text) => new TextEncoder().encode(text).length
 
 /**
  * @param {{ firstName: string, middleName: string, lastName: string, code: string, email: string,
@@ -47,14 +47,9 @@ export function validateEmployeeCreation(values, { labels, designations }) {
 
   const password = values.password
   if (!password) errors.password = 'Enter an initial password.'
-  else if (password.length < EMPLOYEE_LIMITS.passwordMin) errors.password = `Use at least ${EMPLOYEE_LIMITS.passwordMin} characters.`
-  else if (byteLength(password) > EMPLOYEE_LIMITS.passwordMaxBytes) errors.password = 'This password is too long. Use a shorter one.'
-  else if (password.trim() !== password) errors.password = "The password can't start or end with a space."
   else {
-    const lower = password.toLowerCase()
-    const email = values.email.trim().toLowerCase()
-    const code = values.code.trim().toLowerCase()
-    if ((email && lower === email) || (code && lower === code)) errors.password = "The password can't be the same as the email or employee code."
+    const problem = passwordProblem(password, { email: values.email, code: values.code })
+    if (problem) errors.password = problem
   }
 
   return errors
