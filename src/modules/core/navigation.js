@@ -2,7 +2,7 @@
  * Purpose: Navigation that Core contributes to the shell: its primary sidebar entries, the Setup
  * secondary sidebar (grouped as in V4.1) and the header context label for each area.
  */
-import { BriefcaseBusiness, Building2, IdCard, LayoutDashboard, Layers, Network, Settings, Users } from 'lucide-react'
+import { BriefcaseBusiness, Building2, IdCard, KeySquare, LayoutDashboard, Layers, Network, ScrollText, Settings, Users } from 'lucide-react'
 import { CORE_PATHS } from './paths.js'
 
 export const coreNavigation = Object.freeze({
@@ -29,6 +29,13 @@ export const coreNavigation = Object.freeze({
           items: [
             { label: 'Employee fields', to: CORE_PATHS.employeeFields, icon: IdCard },
             { label: 'Collection fields', to: CORE_PATHS.collectionFields, icon: Layers },
+          ],
+        },
+        {
+          label: 'Security',
+          items: [
+            { label: 'Audit log', to: CORE_PATHS.auditLog, icon: ScrollText },
+            { label: 'API tokens', to: CORE_PATHS.apiTokens, icon: KeySquare },
           ],
         },
       ],

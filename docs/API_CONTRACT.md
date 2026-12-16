@@ -23,6 +23,8 @@ Purpose: this document lists every endpoint the V4.1 admin portal calls, with th
 | `PROFILE_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §10 |
 | `EMPLOYEE_EDITING_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §10.1 |
 | `RECORDS_AVAILABLE` | `src/modules/core/employees/records/records.api.js` | §10.2 |
+| `API_TOKENS_AVAILABLE` | `src/modules/core/api-tokens/apiTokens.api.js` | §11 |
+| `AUDIT_AVAILABLE` | `src/modules/core/audit/audit.api.js` | §12 |
 
 Set a flag to `true` only once the endpoint behind it is deployed and matches this document.
 
@@ -411,7 +413,28 @@ New files travel with the save, on `PATCH /core/employees/:id`, `POST …/record
 - **Read:** `GET /core/employees/:id/photo`, `GET /core/employees/:id/files/:field/:fileId` and `GET …/records/:recordId/files/:field/:fileId` return the file itself. Unknown → 404, storage unreachable → 503.
 - **UI rule:** a new employee or record is saved first and gets its files by editing it. The exception is a category with only file fields, whose records can't exist without one.
 
-## 11. Not yet specified (frontend screens deferred)
+## 11. API tokens
+
+Read-only access for AI clients, on the backend's `/mcp` address only. General API, `{ data }`. Administrators see only their own tokens.
+
+| Request | Body | Answer |
+|---|---|---|
+| `GET /api-tokens?includeRevoked=&page=&pageSize=` | | `[{ id, name, scopes, createdAt, expiresAt, lastUsedAt, revokedAt }]` and `meta`, newest first |
+| `POST /api-tokens` | `{ name (1–100), scopes: ["read"], expiresInDays: 1–365 }` | the same plus `token` |
+| `POST /api-tokens/:id/revoke` | | works at once and for good; already revoked → unchanged |
+
+- `token` is in the create answer only. The UI shows it once, keeps it in component state until that dialog closes, and never stores it.
+- Changing or resetting the password, or leaving ACTIVE, revokes the employee's tokens.
+
+## 12. Audit log
+
+Read only, `{ data }`.
+
+- `GET /audit-logs?action=&entityType=&channel=UI|MCP&actorId=&from=&to=&page=&pageSize=` → `[{ id, action, entityType, entityId, actorType, actor: { id, code, name } | null, channel, token: { id, name } | null, description, createdAt }]` and `meta`, newest first. `from` is included and `to` is not; both need a time zone. The UI sends the local midnights around the chosen days.
+- `GET /audit-logs/:id?page=&pageSize=` → the same plus `oldValues`, `newValues`, `valuesPage`, `ipAddress`, `userAgent`. For CLEAR, `oldValues.values` is one page of `{ rowId, value }` and `valuesPage` is `{ page, pageSize, total }`; otherwise `valuesPage` is null.
+- Personal values aren't recorded, except the copy kept when a field is cleared. File names never are: a file is `{ id, type, size }`, and the UI shows type and size only.
+
+## 13. Not yet specified (frontend screens deferred)
 
 The following V4.1 capabilities have no contract yet, and their screens are not built:
 
