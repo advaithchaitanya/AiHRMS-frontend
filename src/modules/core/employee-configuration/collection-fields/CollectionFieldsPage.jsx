@@ -1,28 +1,34 @@
 /**
  * Purpose: Collection fields tab (V4.1): the tenant's collection categories and the fields of the
- * selected category, with capacity. Categories can be added, and fields added and edited, in
- * drawers. No category is assumed to exist.
+ * selected category (CustomFieldsSection). Categories can be added, renamed, archived and restored
+ * (?view=archived). No category is assumed to exist.
  */
-import { FolderPlus, ListPlus, Plus } from 'lucide-react'
+import { Archive, FolderPlus, Folders, ListPlus, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Button } from '../../../../shared/ui/buttons/Button.jsx'
 import { IconButton } from '../../../../shared/ui/buttons/IconButton.jsx'
 import { EmptyState } from '../../../../shared/ui/feedback/EmptyState.jsx'
 import { ErrorState } from '../../../../shared/ui/feedback/ErrorState.jsx'
 import { LoadingSpinner } from '../../../../shared/ui/feedback/LoadingSpinner.jsx'
 import { useToast } from '../../../../shared/ui/feedback/ToastProvider.jsx'
+import { ViewSwitch } from '../../../../shared/ui/navigation/ViewSwitch.jsx'
 import { cx } from '../../../../shared/utils/cx.js'
 import { SetupTaskFooter } from '../../setup/components/SetupTaskFooter.jsx'
+import { ArchivedCategoriesTable, CategoryArchiveDialog, CategoryRestoreDialog } from '../components/CategoryArchive.jsx'
 import { CategoryDrawer } from '../components/CategoryDrawer.jsx'
-import { FieldCapacityIndicator } from '../components/FieldCapacityIndicator.jsx'
-import { FieldEditorDrawer } from '../components/FieldEditorDrawer.jsx'
-import { FieldsTable } from '../components/FieldsTable.jsx'
+import { CustomFieldsSection } from '../components/CustomFieldsSection.jsx'
 import { useConfigurationQuery } from '../EmployeeConfigurationPage.jsx'
 import { FIELD_EDITING_AVAILABLE } from '../fieldConfiguration.api.js'
 
 const EDITING_REASON = "Category and field editing isn't available yet: the backend has no collection-configuration endpoints."
 
-function Categories({ categories, selectedId, onSelect, onAddCategory, onAddField, onEditField }) {
+const VIEWS = [
+  { value: 'active', label: 'Categories', icon: Folders },
+  { value: 'archived', label: 'Archived categories', icon: Archive },
+]
+
+function Categories({ categories, selectedId, onSelect, onAddCategory, onRename, onArchive, onChanged }) {
   const selected = categories.find((category) => category.id === selectedId) ?? categories[0]
 
   if (categories.length === 0) {
@@ -76,26 +82,31 @@ function Categories({ categories, selectedId, onSelect, onAddCategory, onAddFiel
         )}
       </nav>
       <section aria-label={selected.label} className="min-w-0">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold tracking-tight text-ink [overflow-wrap:anywhere]">{selected.label}</h2>
-            <p className="text-[13px] text-ink-2 [overflow-wrap:anywhere]">Configure the fields included in {selected.label.toLowerCase()} records.</p>
-          </div>
-          {FIELD_EDITING_AVAILABLE && (
-            <Button variant="primary" icon={Plus} onClick={() => onAddField(selected)}>
-              Add field
-            </Button>
-          )}
-        </div>
-        <div className="mt-4">
-          <FieldsTable
-            caption={`${selected.label} fields`}
-            fields={selected.fields}
-            onEdit={FIELD_EDITING_AVAILABLE ? (field) => onEditField(selected, field) : undefined}
-            empty={<EmptyState icon={ListPlus} title="No fields in this category" description="Add the first field to start collecting this information." />}
-          />
-        </div>
-        <FieldCapacityIndicator capacity={selected.capacity} />
+        <CustomFieldsSection
+          key={selected.id}
+          category={selected}
+          heading={
+            <div className="min-w-0">
+              <div className="flex items-center gap-1">
+                <h2 className="text-lg font-bold tracking-tight text-ink [overflow-wrap:anywhere]">{selected.label}</h2>
+                {FIELD_EDITING_AVAILABLE && (
+                  <>
+                    <IconButton icon={Pencil} size={16} label={`Rename ${selected.label}`} onClick={() => onRename(selected)} />
+                    <IconButton icon={Archive} size={16} label={`Archive category ${selected.label}`} onClick={() => onArchive(selected)} />
+                  </>
+                )}
+              </div>
+              <p className="text-[13px] text-ink-2 [overflow-wrap:anywhere]">Configure the fields included in {selected.label.toLowerCase()} records.</p>
+            </div>
+          }
+          addLabel="Add field"
+          fields={selected.fields}
+          takenLabels={selected.fields.map((field) => field.label.toLowerCase())}
+          capacity={selected.capacity}
+          unavailableReason={EDITING_REASON}
+          empty={<EmptyState icon={ListPlus} title="No fields in this category" description="Add the first field to start collecting this information." />}
+          onChanged={onChanged}
+        />
       </section>
     </div>
   )
@@ -104,26 +115,32 @@ function Categories({ categories, selectedId, onSelect, onAddCategory, onAddFiel
 export function CollectionFieldsPage() {
   const query = useConfigurationQuery()
   const toast = useToast()
+  const [params, setParams] = useSearchParams()
+  const view = FIELD_EDITING_AVAILABLE && params.get('view') === 'archived' ? 'archived' : 'active'
   const [selectedId, setSelectedId] = useState(null)
-  const [addingCategory, setAddingCategory] = useState(false)
-  // { category, field } while the field drawer is open; field null = adding
-  const [fieldEditor, setFieldEditor] = useState(null)
+  const [version, setVersion] = useState(0)
+  // null: closed; { type: 'form' | 'archive' | 'restore', category: object | null (adding) }
+  const [dialog, setDialog] = useState(null)
+  const open = (type, category = null) => setDialog({ type, category })
+  const close = () => setDialog(null)
 
-  function handleCategorySaved(category) {
-    setAddingCategory(false)
-    if (category.id) setSelectedId(category.id)
-    toast.show(`${category.label} created.`)
+  /** Closes the dialog and loads both lists again. */
+  function finish(message) {
+    close()
+    setVersion((current) => current + 1)
     query.reload()
+    if (message) toast.show(message)
   }
 
-  function handleFieldSaved(label, wasEditing) {
-    setFieldEditor(null)
-    toast.show(wasEditing ? `${label} updated.` : `${label} added.`)
-    query.reload()
+  function handleSaved(category, renamed) {
+    if (category.id) setSelectedId(category.id)
+    if (!renamed) setParams({}, { replace: true })
+    finish(`${category.label} ${renamed ? 'renamed' : 'created'}.`)
   }
 
   let body
-  if (query.loading && !query.data) body = <LoadingSpinner label="Loading collection fields…" />
+  if (view === 'archived') body = <ArchivedCategoriesTable version={version} onRestore={(category) => open('restore', category)} />
+  else if (query.loading && !query.data) body = <LoadingSpinner label="Loading collection fields…" />
   else if (query.error) body = <ErrorState error={query.error} onRetry={query.reload} />
   else
     body = (
@@ -131,34 +148,28 @@ export function CollectionFieldsPage() {
         categories={query.data.collectionCategories}
         selectedId={selectedId}
         onSelect={setSelectedId}
-        onAddCategory={() => setAddingCategory(true)}
-        onAddField={(category) => setFieldEditor({ category, field: null })}
-        onEditField={(category, field) => setFieldEditor({ category, field })}
+        onAddCategory={() => open('form')}
+        onRename={(category) => open('form', category)}
+        onArchive={(category) => open('archive', category)}
+        onChanged={query.reload}
       />
     )
 
-  const categories = query.data?.collectionCategories ?? []
-
+  const others = (query.data?.collectionCategories ?? []).filter((category) => category.id !== dialog?.category?.id)
+  const shared = { category: dialog?.category, onClose: close, onReload: () => finish() }
   return (
     <>
+      {FIELD_EDITING_AVAILABLE && (
+        <div className="mb-4">
+          <ViewSwitch label="Show categories" views={VIEWS} value={view} onChange={(next) => setParams(next === 'archived' ? { view: next } : {}, { replace: true })} />
+        </div>
+      )}
       {body}
       <SetupTaskFooter taskKey="collection_fields" note={FIELD_EDITING_AVAILABLE ? undefined : EDITING_REASON} />
 
-      {addingCategory && (
-        <CategoryDrawer takenLabels={categories.map((category) => category.label.toLowerCase())} onClose={() => setAddingCategory(false)} onSaved={handleCategorySaved} />
-      )}
-      {fieldEditor && (
-        <FieldEditorDrawer
-          scope="collection"
-          field={fieldEditor.field}
-          categoryId={fieldEditor.category.id}
-          categoryLabel={fieldEditor.category.label}
-          capacity={fieldEditor.category.capacity}
-          takenLabels={fieldEditor.category.fields.filter((field) => field.id !== fieldEditor.field?.id).map((field) => field.label.toLowerCase())}
-          onClose={() => setFieldEditor(null)}
-          onSaved={handleFieldSaved}
-        />
-      )}
+      {dialog?.type === 'form' && <CategoryDrawer {...shared} takenLabels={others.map((category) => category.label.toLowerCase())} onSaved={handleSaved} />}
+      {dialog?.type === 'archive' && <CategoryArchiveDialog {...shared} onArchived={() => finish(`${dialog.category.label} archived.`)} />}
+      {dialog?.type === 'restore' && <CategoryRestoreDialog {...shared} onRestored={() => finish(`${dialog.category.label} restored.`)} />}
     </>
   )
 }

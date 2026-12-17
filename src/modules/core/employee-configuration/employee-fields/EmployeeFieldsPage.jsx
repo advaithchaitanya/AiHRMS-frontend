@@ -1,19 +1,18 @@
 /**
  * Purpose: Employee fields tab (V4.1): the tenant's standard fields (with their configured display
  * labels) and custom fields, plus slot capacity, all from the tenant configuration. Custom fields
- * are added and edited in a drawer. Standard fields open their own drawer for the display label,
+ * are managed in CustomFieldsSection. Standard fields open their own drawer for the display label,
  * whose Save stays disabled with the reason until the backend allows renaming them.
  */
-import { Info, ListPlus, Plus, TriangleAlert } from 'lucide-react'
+import { Info, ListPlus, Pencil, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '../../../../shared/ui/buttons/Button.jsx'
+import { IconButton } from '../../../../shared/ui/buttons/IconButton.jsx'
 import { EmptyState } from '../../../../shared/ui/feedback/EmptyState.jsx'
 import { ErrorState } from '../../../../shared/ui/feedback/ErrorState.jsx'
 import { LoadingSpinner } from '../../../../shared/ui/feedback/LoadingSpinner.jsx'
 import { useToast } from '../../../../shared/ui/feedback/ToastProvider.jsx'
 import { SetupTaskFooter } from '../../setup/components/SetupTaskFooter.jsx'
-import { FieldCapacityIndicator } from '../components/FieldCapacityIndicator.jsx'
-import { FieldEditorDrawer } from '../components/FieldEditorDrawer.jsx'
+import { CustomFieldsSection } from '../components/CustomFieldsSection.jsx'
 import { FieldsTable } from '../components/FieldsTable.jsx'
 import { STANDARD_LABEL_REASON, StandardFieldDrawer } from '../components/StandardFieldDrawer.jsx'
 import { useConfigurationQuery } from '../EmployeeConfigurationPage.jsx'
@@ -24,15 +23,7 @@ const EDITING_REASON = "Field editing isn't available yet: the backend has no fi
 export function EmployeeFieldsPage() {
   const query = useConfigurationQuery()
   const toast = useToast()
-  // undefined = closed, null = adding, object = editing that field
-  const [editing, setEditing] = useState(undefined)
   const [editingStandard, setEditingStandard] = useState(null)
-
-  function handleSaved(label, wasEditing) {
-    setEditing(undefined)
-    toast.show(wasEditing ? `${label} updated.` : `${label} added.`)
-    query.reload()
-  }
 
   function handleStandardSaved(label) {
     setEditingStandard(null)
@@ -50,7 +41,7 @@ export function EmployeeFieldsPage() {
     const standard = employeeFields.filter((field) => field.defaultLabel !== null)
     const custom = employeeFields.filter((field) => field.defaultLabel === null)
     // Labels are unique across standard and custom fields (the backend rejects a standard label too).
-    const takenLabels = (except) => employeeFields.filter((field) => field.id !== except?.id).map((field) => field.label.toLowerCase())
+    const labels = employeeFields.map((field) => field.label.toLowerCase())
     body = (
       <>
         {droppedEntries > 0 && (
@@ -73,36 +64,25 @@ export function EmployeeFieldsPage() {
           caption="Standard employee fields"
           fields={standard}
           showDefaultLabel
-          onEdit={setEditingStandard}
+          renderActions={(field) => <IconButton icon={Pencil} size={16} label={`Edit ${field.label}`} onClick={() => setEditingStandard(field)} />}
           empty={<EmptyState title="No standard fields reported" />}
         />
 
-        <div className="mt-[22px] mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold tracking-tight text-ink">Custom fields</h2>
-          <Button variant="primary" icon={Plus} disabled={!FIELD_EDITING_AVAILABLE} title={FIELD_EDITING_AVAILABLE ? undefined : EDITING_REASON} onClick={() => setEditing(null)}>
-            Add custom field
-          </Button>
-        </div>
-        <FieldsTable
-          caption="Custom employee fields"
-          fields={custom}
-          onEdit={FIELD_EDITING_AVAILABLE ? setEditing : undefined}
-          empty={<EmptyState icon={ListPlus} title="No custom fields configured" description="Custom fields add organization-specific information to employee profiles." />}
-        />
-        <FieldCapacityIndicator capacity={employeeCapacity} />
-
-        {editing !== undefined && (
-          <FieldEditorDrawer
-            scope="employee"
-            field={editing}
+        <div className="mt-[22px]">
+          <CustomFieldsSection
+            heading={<h2 className="text-lg font-bold tracking-tight text-ink">Custom fields</h2>}
+            addLabel="Add custom field"
+            fields={custom}
+            takenLabels={labels}
             capacity={employeeCapacity}
-            takenLabels={takenLabels(editing)}
-            onClose={() => setEditing(undefined)}
-            onSaved={handleSaved}
+            unavailableReason={EDITING_REASON}
+            empty={<EmptyState icon={ListPlus} title="No custom fields configured" description="Custom fields add organization-specific information to employee profiles." />}
+            onChanged={query.reload}
           />
-        )}
+        </div>
+
         {editingStandard && (
-          <StandardFieldDrawer field={editingStandard} takenLabels={takenLabels(editingStandard)} onClose={() => setEditingStandard(null)} onSaved={handleStandardSaved} />
+          <StandardFieldDrawer field={editingStandard} takenLabels={labels.filter((label) => label !== editingStandard.label.toLowerCase())} onClose={() => setEditingStandard(null)} onSaved={handleStandardSaved} />
         )}
       </>
     )

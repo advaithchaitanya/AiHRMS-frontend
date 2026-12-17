@@ -14,9 +14,11 @@ export function RestoreDialog({ noun, name, description, explain, onRestore, onC
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const alreadyRestored = error?.code === 'NOT_ARCHIVED'
+  // The list no longer shows how it is, so trying again can't help.
+  const gone = alreadyRestored || error?.status === 404 || ['FIELD_CLEARED', 'CATEGORY_ARCHIVED'].includes(error?.code)
 
   async function handleConfirm() {
-    if (alreadyRestored) {
+    if (gone) {
       onReload()
       return
     }
@@ -34,7 +36,7 @@ export function RestoreDialog({ noun, name, description, explain, onRestore, onC
     <ConfirmDialog
       title={`Restore ${name}?`}
       description={description}
-      confirmLabel={alreadyRestored ? 'Reload the list' : 'Restore'}
+      confirmLabel={gone ? 'Reload the list' : 'Restore'}
       loading={busy}
       error={error && (alreadyRestored ? `This ${noun} has already been restored by someone else.` : (explain(error) ?? error.message ?? `The ${noun} couldn't be restored. Try again.`))}
       onConfirm={handleConfirm}

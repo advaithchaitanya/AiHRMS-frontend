@@ -3,7 +3,7 @@
  * formats and the size limits in MB. The values belong to the parent form; this only edits them.
  */
 import { useId } from 'react'
-import { FILE_FORMATS } from '../fieldConfiguration.api.js'
+import { FILE_FORMATS, FILE_SIZE_LIMITS_MB } from '../fieldConfiguration.api.js'
 import { Input } from '../../../../shared/ui/inputs/Input.jsx'
 import { Select } from '../../../../shared/ui/inputs/Select.jsx'
 
@@ -64,9 +64,11 @@ export function FileUploadSettings({ value, errors = {}, disabled = false, onCha
           required
           type="number"
           min={1}
+          max={FILE_SIZE_LIMITS_MB.file}
           step={1}
           inputMode="numeric"
           disabled={disabled}
+          help={disabled ? undefined : `1 to ${FILE_SIZE_LIMITS_MB.file}`}
           value={shown(value.maxFileSizeMb)}
           error={errors.maxFileSizeMb}
           onChange={(event) => set({ maxFileSizeMb: toNumber(event.target.value) })}
@@ -77,9 +79,11 @@ export function FileUploadSettings({ value, errors = {}, disabled = false, onCha
             required
             type="number"
             min={1}
+            max={FILE_SIZE_LIMITS_MB.total}
             step={1}
             inputMode="numeric"
             disabled={disabled}
+            help={disabled ? undefined : `1 to ${FILE_SIZE_LIMITS_MB.total}, for all files together`}
             value={shown(value.maxTotalSizeMb)}
             error={errors.maxTotalSizeMb}
             onChange={(event) => set({ maxTotalSizeMb: toNumber(event.target.value) })}

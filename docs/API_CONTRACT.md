@@ -2,7 +2,7 @@
 
 Purpose: this document lists every endpoint the V4.1 admin portal calls, with the request and response shapes the frontend adapters already implement. The backend team can build against it, and the frontend can switch each feature on by flipping one flag.
 
-**Status (2026-12-14, updated):** `nxt_hrms_backend` now serves the endpoints below, and every frontend flag is `true` except `BRANDING_AVAILABLE` (§8), `STANDARD_LABEL_EDITING_AVAILABLE` and `FILE_FIELD_CREATION_AVAILABLE` (§6.1). A flag that is `false` rejects with `ENDPOINT_UNAVAILABLE` without sending a request, and the UI shows "Not connected yet" or a disabled action with its reason. Nothing is faked.
+**Status (2026-12-16, updated):** `nxt_hrms_backend` now serves the endpoints below, and every frontend flag is `true` except `BRANDING_AVAILABLE` (§8) and `STANDARD_LABEL_EDITING_AVAILABLE` (§6.1). A flag that is `false` rejects with `ENDPOINT_UNAVAILABLE` without sending a request, and the UI shows "Not connected yet" or a disabled action with its reason. Nothing is faked.
 
 | Frontend flag | File | Section |
 |---|---|---|
@@ -19,7 +19,6 @@ Purpose: this document lists every endpoint the V4.1 admin portal calls, with th
 | `DIRECTORY_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §9 |
 | `FIELD_EDITING_AVAILABLE` | `src/modules/core/employee-configuration/fieldConfiguration.api.js` | §6.1 |
 | `STANDARD_LABEL_EDITING_AVAILABLE` | `src/modules/core/employee-configuration/fieldConfiguration.api.js` | §6.1 |
-| `FILE_FIELD_CREATION_AVAILABLE` | `src/modules/core/employee-configuration/fieldConfiguration.api.js` | §6.1 |
 | `EMPLOYEE_CREATION_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §9.1 |
 | `PROFILE_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §10 |
 
@@ -200,39 +199,54 @@ These use the backend's general API, not `/core`: camelCase bodies, responses wr
 |---|---|---|
 | Add custom employee field | `POST /employee-fields` | `{ type, label, options?, fileUploadConfig? }` |
 | Rename a standard field (**backend gap**, below) | `PATCH /employee-fields/{standard key}` | `{ label }` |
-| Edit custom employee field | `PATCH /employee-fields/{field}` | `{ label, options?, acknowledgeExistingData? }` |
+| Edit custom employee field | `PATCH /employee-fields/{field}` | `{ label?, options?, acknowledgeExistingData? }` |
 | Add collection category | `POST /collection-categories` | `{ key, label }` |
 | Add collection field | `POST /collection-categories/{categoryId}/fields` | `{ type, label, options?, fileUploadConfig? }` |
-| Edit collection field | `PATCH /collection-categories/{categoryId}/fields/{field}` | `{ label, options?, acknowledgeExistingData? }` |
+| Edit collection field | `PATCH /collection-categories/{categoryId}/fields/{field}` | `{ label?, options?, acknowledgeExistingData? }` |
+| Rename collection category | `PATCH /collection-categories/{categoryId}` | `{ label }` |
 
 - **Identifiers:** `{field}` is the slot name, which equals the configuration's field `id`. `{categoryId}` is the category `id`.
 - **Types:**
-  - Employee fields: TEXT, DATE, DATE_TIME, TIME, DROP_DOWN, MULTI_SELECT, PHONE_NUMBER, EMAIL, EMPLOYEE. Collection fields: the same without EMPLOYEE.
-  - Both lists also offer FILE_UPLOAD, but saving one is gated (backend gap below). DECIMAL isn't an approved type.
+  - Employee fields: TEXT, DATE, DATE_TIME, TIME, DROP_DOWN, MULTI_SELECT, PHONE_NUMBER, EMAIL, FILE_UPLOAD, EMPLOYEE. Collection fields: the same without EMPLOYEE.
+  - DECIMAL isn't an approved type.
   - The type is fixed once a field exists. The UI offers only types with a free slot (`used < total`).
 - **Options** (DROP_DOWN and MULTI_SELECT): `[{ key?, label, isActive }]`, 1–100 entries, at least one active, active labels unique.
   - New options are sent without a key, and the server derives one.
   - An edit must resend every existing option with its key. Options are never removed: `isActive: false` deactivates one.
+- **File settings** (FILE_UPLOAD): `fileUploadConfig: { mode: "SINGLE" | "MULTI", allowedTypes: ("PDF" | "JPEG" | "PNG")[], maxFileSizeBytes, maxTotalSizeBytes }`.
+  - At least one type, at most 10 MB (10485760) per file and 20 MB (20971520) in total, and the total is at least the file limit. The frontend sends `maxTotalSizeBytes = maxFileSizeBytes` in SINGLE mode.
+  - Validation errors use paths under `fileUploadConfig` and appear under the setting. The settings can't be changed after creation; the editor shows them read-only.
+- **Edits** send only what changed. The backend has no version check here, and an option list replaces the stored one, so the frontend first reads the field (`GET .../{field}`) and compares its `version`. If it differs, nothing is sent, the draft stays and the admin can reload.
 - **Labels:** 1–255 characters. Employee field labels must be unique across standard and custom fields; collection field labels within their category; category names among categories. A clash returns 409 `NAME_TAKEN`.
 - **Category key:** `^[A-Z][A-Z0-9_]{0,99}$`. It can't be changed and is never reused, even after archiving: 409 `KEY_TAKEN`. The UI suggests one from the name.
 - **Other errors:**
-  - 409 `NO_FREE_SLOT` is shown under the type.
+  - 409 `NO_FREE_SLOT` (`details: { type, archivedFields: [{ field, label }] }`) is shown under the type and names the archived fields that hold a slot.
   - 409 `EXISTING_DATA_ACK_REQUIRED` (`details: { affectedCount, labelChanged, changedOptionsInUse }`): the UI explains the impact and resends with `acknowledgeExistingData: true` only after the admin confirms.
-- **Not used yet:** archive, restore, clear, versions, category rename.
+- **Not used yet:** field versions.
+
+**Archive, restore and clear.** `{base}` is `/employee-fields` or `/collection-categories/{categoryId}/fields`.
+
+| Action | Method and path | Notes |
+|---|---|---|
+| Archived fields | `GET {base}?archived=true` | not paged: the field plus `archivedAt` and `archivedBy: { id, code, name }` |
+| Check before archiving | `POST {base}/{field}/archive?preview=true` | changes nothing: `{ data: { allowed, blockers, effects: { rowsWithValues } } }` |
+| Archive field | `POST {base}/{field}/archive` | values and the slot are kept; 409 `ALREADY_ARCHIVED` |
+| Restore field | `POST {base}/{field}/restore` | 409 `NOT_ARCHIVED`, `NAME_TAKEN`, `FIELD_CLEARED`, `CATEGORY_ARCHIVED` |
+| Values a clear removes | `GET {base}/{field}/clear-preview?page=&pageSize=` | `{ data: { field, label, count, items: [{ recordId?, employeeId, employeeCode, name, value }] }, meta: { page, pageSize, total } }`; 409 `NOT_ARCHIVED`, 404 once cleared |
+| **Clear field (permanent)** | `POST {base}/{field}/clear` | `{ confirm: true }` → `{ data: { clearedCount, ... } }`; 503 when it takes too long and nothing was changed |
+| Archived categories | `GET /collection-categories?archived=true&page=&pageSize=` | `{ id, key, label, archivedAt, archivedBy }` with `meta.total` |
+| Archive category | `POST /collection-categories/{categoryId}/archive` | `?preview=true` gives `effects: { activeFields, records }`; its fields and records keep their own state |
+| Restore category | `POST /collection-categories/{categoryId}/restore` | 409 `NOT_ARCHIVED`, `NAME_TAKEN` |
+
+- **Clear** works only on an archived field. It removes the value from every employee of any status, or every record including archived ones, frees the slot, and the field can't be restored. A copy of the values stays in the audit log, except files, which are deleted for good.
+- The UI lists all the values first and sends the request only after the field's name is typed. After any failed clear it loads the list again, so a clear that did work is reported as done.
+- An EMPLOYEE value in the preview is only an id, and it is shown as one.
 
 **Backend gap: standard field labels.** The V4.1 design lets admins rename standard fields (for example "Last name" → "Surname"). The Edit standard field drawer is built: it shows the fixed field name and type, the display label and a live preview, and its Save is disabled with the reason. The backend keeps the labels fixed (`PATCH /employee-fields/{standard key}` → 403 `STANDARD_FIELD_READ_ONLY`). Needed:
 - `PATCH /employee-fields/{standard key}` accepts `{ label }` only (any other key → 400) and stores a tenant-level display label. `default_label` stays the built-in name.
 - The same label rules as custom fields: 1–255 characters, unique across standard and custom fields (409 `NAME_TAKEN`). Response `200 { data: field }`.
 - `GET /core/configuration` returns the tenant's label in `label`.
 - Then set `STANDARD_LABEL_EDITING_AVAILABLE = true`.
-
-**Backend gap: file upload fields.** The V4.1 editor offers File upload for custom and collection fields, with upload type, allowed file types, size limits and a live preview. Save is disabled with the reason, because the backend rejects the type (`creatableTypes` drops FILE_UPLOAD → 400) and has no file storage. Needed:
-- `POST /employee-fields` and `POST /collection-categories/{categoryId}/fields` accept `type: "FILE_UPLOAD"` with `fileUploadConfig: { mode: "SINGLE" | "MULTI", allowedTypes: ("PDF" | "JPEG" | "PNG")[], maxFileSizeBytes, maxTotalSizeBytes }`.
-  - `allowedTypes` has at least one entry. Both sizes are positive whole numbers, and `maxTotalSizeBytes ≥ maxFileSizeBytes`. The frontend sends `maxTotalSizeBytes = maxFileSizeBytes` in SINGLE mode.
-  - Validation errors use paths under `fileUploadConfig` (they appear under the type). A full FILE_UPLOAD slot → 409 `NO_FREE_SLOT`.
-- The config is stored as `file_upload_config` (snake_case keys, as §6 already reads) and returned by `GET /core/configuration`. It can't be changed after creation; the editor shows it read-only.
-- Storing employee files (upload, download, preview) is a separate, still-unspecified feature (§11). Defining a field doesn't need it.
-- Then set `FILE_FIELD_CREATION_AVAILABLE = true`.
 
 ## 7. Setup progress (needs a schema addition)
 
@@ -348,5 +362,6 @@ The following V4.1 capabilities have no contract yet, and their screens are not 
 - export (PDF, XLSX, CSV ZIP)
 - directory filters and column customization
 - standard field label editing (§6.1)
+- field version history
 
 Each needs its backend design agreed before the frontend adapter is written.

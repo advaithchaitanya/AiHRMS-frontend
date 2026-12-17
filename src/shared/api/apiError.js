@@ -60,7 +60,8 @@ export function isUnavailable(error) {
 
 /** True when a save failed because the record changed or went away meanwhile, not because of one field. */
 export function isStale(error) {
-  return error?.status === 404 || (error?.status === 409 && Object.keys(error.fieldErrors ?? {}).length === 0)
+  // formFieldErrors: set by adapters that turn an error code into a message for one field.
+  return error?.status === 404 || (error?.status === 409 && Object.keys({ ...error.fieldErrors, ...error.formFieldErrors }).length === 0)
 }
 
 export function isAbort(error) {

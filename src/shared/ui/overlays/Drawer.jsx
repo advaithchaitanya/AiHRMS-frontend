@@ -13,10 +13,10 @@ import { useDialogFocus } from './useDialogFocus.js'
 
 /**
  * @param {{ title: string, description?: string, onClose: () => void, onSubmit: (e: Event) => void,
- *           submitLabel?: string, submitting?: boolean, submitDisabled?: boolean, dirty?: boolean, error?: import('react').ReactNode,
+ *           submitLabel?: string, submitVariant?: 'primary'|'danger', submitting?: boolean, submitDisabled?: boolean, dirty?: boolean, error?: import('react').ReactNode,
  *           children: import('react').ReactNode }} props
  */
-export function Drawer({ title, description, onClose, onSubmit, submitLabel = 'Save changes', submitting = false, submitDisabled = false, dirty = false, error, children }) {
+export function Drawer({ title, description, onClose, onSubmit, submitLabel = 'Save changes', submitVariant = 'primary', submitting = false, submitDisabled = false, dirty = false, error, children }) {
   const ref = useRef(null)
   const titleId = useId()
   const [confirming, setConfirming] = useState(false)
@@ -64,7 +64,7 @@ export function Drawer({ title, description, onClose, onSubmit, submitLabel = 'S
             <Button onClick={requestClose} disabled={submitting}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" loading={submitting} disabled={submitDisabled}>
+            <Button type="submit" variant={submitVariant} loading={submitting} disabled={submitDisabled}>
               {submitLabel}
             </Button>
           </footer>
