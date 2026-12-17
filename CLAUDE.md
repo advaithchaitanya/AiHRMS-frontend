@@ -24,7 +24,7 @@ Purpose: the working rules and architecture of the HRMS tenant-admin portal (V4.
 - **Never report success before the server confirms it.** Failed saves keep the draft and show `details.fields` errors.
 - `src/modules/Onboarding/` stays **empty**: no files, routes or imports.
 - Every hand-written file starts with a `Purpose:` comment (HTML comment after the doctype; none in JSON).
-- localStorage holds UI preferences only, such as `hrms.ui.primarySidebarCollapsed`. Never store tenant data, search terms, filters, tokens or passwords there.
+- localStorage holds UI preferences only, such as `hrms.ui.primarySidebarCollapsed` or the directory's columns (field keys only, `hrms.ui.employeeColumns.<tenant id>`). Never store tenant data, search terms, filters, tokens or passwords there.
 
 ## Styling
 - Tailwind utilities only: no CSS Modules, inline-style layouts or copied prototype CSS. Inline `style` is allowed only for genuinely dynamic values (e.g. a progress width).
@@ -75,7 +75,7 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
   - Login: office email + password, validation, no double submit. Session expiry, change password and forced change of a temporary password.
   - Protected shell: collapsible primary sidebar; Setup sidebar shown only under `/setup`, which becomes a select on small screens.
   - Home: company card, greeting, quick access. Branding (`src/app/branding/`): `BrandImages` shows the logo and banner or their placeholders, `EditBrandingDrawer` changes them.
-  - Setup overview, organization details (the name can be edited), departments and designations (search, pages, add/edit drawers with dirty-close confirmation, archive with reassignment, restore, archived view; departments also have a tree and an employee picker for the head), and the employee directory (search, filters in `directory/`, sorting, status, pagination).
+  - Setup overview, organization details (the name can be edited), departments and designations (search, pages, add/edit drawers with dirty-close confirmation, archive with reassignment, restore, archived view; departments also have a tree and an employee picker for the head), and the employee directory (search, filters and columns in `directory/`, sorting, status, pagination).
   - Add employee (`modules/core/employees/creation/`): drawer with tenant-configured labels, department and designation lookups with compatibility filtering, and a password field. It is enabled only when `EMPLOYEE_CREATION_AVAILABLE` is true and setup is complete. The password is sent once and never kept.
   - Field editors (`employee-configuration/components/`, adapter `fieldConfiguration.api.js`): `CustomFieldsSection` adds, edits, archives, restores and clears the custom fields of employees or of one category; categories can be added, renamed, archived and restored. The editor includes options, file upload settings (single/multiple, file types, size limits), a live preview, free-slot types and confirmation when existing values are affected. Standard fields are read only.
     - Renaming standard fields is gated by a backend gap (contract §6.1, `STANDARD_LABEL_EDITING_AVAILABLE`): `StandardFieldDrawer` is built but not offered.
@@ -89,7 +89,6 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
 - **Deferred:**
   - Bulk import and export.
   - Saving standard field labels (backend gap) and field version history.
-  - Choosing the directory's columns (the backend supports it).
   - A route-level unsaved-changes blocker for full pages (`useUnsavedChanges` is ready).
   - Tests and linting (no test runner or ESLint is installed).
 - **Waiting on the backend:** renaming standard fields.

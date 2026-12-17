@@ -53,7 +53,7 @@ No lint or test scripts exist yet.
   - **Audit log:** who did what and when, with filters by action, record type, person, channel and days, and the details of each entry. File names are never shown.
   - **API tokens:** the administrator's own read-only tokens for AI clients: create, list and revoke. A new token is shown once, with a copy button, and never stored.
 - **Employees:**
-  - the directory: server-side search, sorting by name or code, pagination, and filters by status, department, designation, manager and the company's own drop-down, multi-select and date fields. Going back from a profile keeps the search and filters.
+  - the directory: server-side search, sorting by name or code, pagination, and filters by status, department, designation, manager and the company's own drop-down, multi-select and date fields. Going back from a profile keeps the search and filters. **Columns** adds or hides columns; the choice is remembered in the browser as field keys only.
   - **Add employee:** labels come from the tenant's configuration. Department and designation pickers only offer compatible pairs. The initial password is sent once and never stored. The button is enabled only when the backend supports creation and the tenant has completed setup.
   - **Employee profile** (`/employees/:id`): a Profile view, and a Table view at `?view=table`. Every configured field is shown, with "Not provided" for missing values ("Not assigned" for a department, designation or person) and empty states for collections.
   - **Edit:** every field, the photo and files included. The employee code and office email are fixed, because they are used to sign in. If someone else changed the employee meanwhile, nothing is saved and the draft stays.
@@ -66,7 +66,6 @@ No lint or test scripts exist yet.
 
 - bulk import
 - export
-- choosing the directory's columns
 - renaming standard fields: the form is built but not offered until the backend supports it (API contract §6.1)
 - tests and linting
 

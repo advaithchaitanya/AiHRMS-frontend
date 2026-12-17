@@ -36,17 +36,19 @@ function normalizeRow(item) {
     employmentStatus: item.employment_status ?? null,
     department: item.department?.name ?? null,
     designation: item.designation?.name ?? null,
+    values: item.values ?? {},
   }
 }
 
 /**
  * POST /core/employees/search
- * body { search, filters?, sort: { field: 'name'|'employee_code', direction: 'asc'|'desc' }, page, page_size } → { items, total, page, page_size }
+ * body { search, filters?, columns?, sort: { field: 'name'|'employee_code', direction: 'asc'|'desc' }, page, page_size } → { items, total, page, page_size }
  * filters: from toSearchFilters() (directory/filters.js). 400 on `filters...` when a field or option is gone.
+ * columns: field ids whose values each row should have in `values` (no key: no value). 400 on `columns...` when a field is gone.
  */
-export async function searchEmployees({ search = '', filters, sort = { field: 'name', direction: 'asc' }, page = 1, pageSize = DIRECTORY_PAGE_SIZE } = {}, signal) {
+export async function searchEmployees({ search = '', filters, columns = [], sort = { field: 'name', direction: 'asc' }, page = 1, pageSize = DIRECTORY_PAGE_SIZE } = {}, signal) {
   if (!DIRECTORY_AVAILABLE) return endpointUnavailable('The employee directory')
-  const data = await http.post('/core/employees/search', { search, filters, sort, page, page_size: pageSize }, { signal })
+  const data = await http.post('/core/employees/search', { search, filters, columns: columns.length ? columns : undefined, sort, page, page_size: pageSize }, { signal })
   return {
     items: (data?.items ?? []).map(normalizeRow).filter(Boolean),
     total: Number(data?.total ?? 0),
