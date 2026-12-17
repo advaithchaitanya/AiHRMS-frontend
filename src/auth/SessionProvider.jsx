@@ -1,24 +1,29 @@
 /**
  * Purpose: Owns session state (loading, signed in, signed out), the signed-in administrator and
- * tenant, and the sign-in and sign-out actions. Restores the session on load. Credentials go
- * straight to session.api.js and are never kept in state or browser storage. Signing out swaps
- * the whole signed-in tree away, which cancels its requests and drops tenant data held in pages.
+ * tenant, and the sign-in, sign-out and change-password actions. Restores the session on load, and
+ * checks it again when any request is refused because of it: an ended session goes to sign-in, a
+ * required password change to its own screen. Credentials go straight to session.api.js and are
+ * never kept in state or browser storage. Signing out swaps the whole signed-in tree away, which
+ * cancels its requests and drops tenant data held in pages.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isAbort } from '../shared/api/apiError.js'
-import { fetchSession, signIn as apiSignIn, signOut as apiSignOut } from './session.api.js'
+import { onSessionProblem } from '../shared/api/httpClient.js'
+import { changePassword as apiChangePassword, fetchSession, signIn as apiSignIn, signOut as apiSignOut } from './session.api.js'
 import { SessionContext } from './useSession.js'
 
-const SIGNED_OUT = { status: 'unauthenticated', user: null, tenant: null }
+const SIGNED_OUT = { status: 'unauthenticated', user: null, tenant: null, expired: false }
+const signedIn = (data) => ({ status: 'authenticated', ...data, expired: false })
 
 export function SessionProvider({ children }) {
-  const [session, setSession] = useState({ status: 'loading', user: null, tenant: null })
+  const [session, setSession] = useState({ ...SIGNED_OUT, status: 'loading' })
   const [restoreError, setRestoreError] = useState(null)
+  const recheckingRef = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
     fetchSession(controller.signal).then(
-      (data) => setSession(data ? { status: 'authenticated', ...data } : SIGNED_OUT),
+      (data) => setSession(data ? signedIn(data) : SIGNED_OUT),
       (error) => {
         if (isAbort(error)) return
         setSession(SIGNED_OUT)
@@ -28,10 +33,32 @@ export function SessionProvider({ children }) {
     return () => controller.abort()
   }, [])
 
+  // One refused request isn't proof (it may have started before a new cookie arrived), so the server
+  // is asked. If it can't be reached, nothing changes and the page shows its own error.
+  useEffect(
+    () =>
+      onSessionProblem(async () => {
+        if (recheckingRef.current) return
+        recheckingRef.current = true
+        try {
+          const data = await fetchSession()
+          setSession((current) => {
+            if (current.status !== 'authenticated') return current
+            return data ? signedIn(data) : { ...SIGNED_OUT, expired: true }
+          })
+        } catch {
+          // Keep the current state.
+        } finally {
+          recheckingRef.current = false
+        }
+      }),
+    [],
+  )
+
   const signIn = useCallback(async (credentials) => {
     const data = await apiSignIn(credentials)
     setRestoreError(null)
-    setSession({ status: 'authenticated', ...data })
+    setSession(signedIn(data))
   }, [])
 
   const signOut = useCallback(async () => {
@@ -43,7 +70,12 @@ export function SessionProvider({ children }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ ...session, restoreError, signIn, signOut }), [session, restoreError, signIn, signOut])
+  const changePassword = useCallback(async (passwords) => {
+    await apiChangePassword(passwords)
+    setSession((current) => (current.user ? { ...current, user: { ...current.user, passwordChangeRequired: false } } : current))
+  }, [])
+
+  const value = useMemo(() => ({ ...session, restoreError, signIn, signOut, changePassword }), [session, restoreError, signIn, signOut, changePassword])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

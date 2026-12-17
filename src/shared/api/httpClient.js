@@ -1,6 +1,7 @@
 /**
- * Purpose: Centralizes the API base URL, JSON request setup, cookie credentials, query strings,
- * and turning backend responses and network failures into ApiError.
+ * Purpose: Centralizes the API base URL, JSON and form-data request setup, cookie credentials, query
+ * strings, turning backend responses and network failures into ApiError, and reporting responses
+ * that mean the session has ended or needs a new password.
  */
 import { ApiError, ERROR_CODES } from './apiError.js'
 
@@ -18,11 +19,29 @@ export function toQueryString(params = {}) {
   return text ? `?${text}` : ''
 }
 
+let sessionProblemListener = null
+
+/**
+ * Registers the one listener (SessionProvider) called when a response says the session has ended or
+ * the password must be changed first. Returns the function that removes it.
+ */
+export function onSessionProblem(listener) {
+  sessionProblemListener = listener
+  return () => {
+    if (sessionProblemListener === listener) sessionProblemListener = null
+  }
+}
+
+const isSessionProblem = (status, code) => (status === 401 && code !== ERROR_CODES.INVALID_CREDENTIALS) || code === ERROR_CODES.PASSWORD_CHANGE_REQUIRED
+
 /**
  * @param {string} path  path below the API base, e.g. '/departments'
- * @param {{ method?: string, body?: unknown, signal?: AbortSignal }} [options]
+ * @param {{ method?: string, body?: unknown, signal?: AbortSignal, reportSession?: boolean }} [options]
+ *   body: a FormData is sent as multipart/form-data, anything else as JSON.
+ *   reportSession: false for the session check itself, whose 401 is an answer, not a problem.
  */
-export async function request(path, { method = 'GET', body, signal } = {}) {
+export async function request(path, { method = 'GET', body, signal, reportSession = true } = {}) {
+  const isForm = body instanceof FormData
   let response
   try {
     response = await fetch(`${BASE_URL}${path}`, {
@@ -34,9 +53,10 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
         Accept: 'application/json',
         // Cross-site forms cannot set custom headers, so the backend can use it as a CSRF check.
         'X-Requested-With': 'XMLHttpRequest',
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        // For FormData the browser sets the type itself, with the boundary.
+        ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined || isForm ? body : JSON.stringify(body),
     })
   } catch (err) {
     if (err?.name === 'AbortError') throw err
@@ -59,11 +79,13 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
 
   if (!response.ok) {
     const error = data?.error
+    if (reportSession && isSessionProblem(response.status, error?.code)) sessionProblemListener?.()
     throw new ApiError({
       status: response.status,
       code: error?.code || 'HTTP_ERROR',
       message: error?.message || `Request failed with status ${response.status}.`,
       details: error?.details,
+      requestId: error?.requestId,
     })
   }
 

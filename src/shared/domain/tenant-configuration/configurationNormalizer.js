@@ -39,6 +39,8 @@ function normalizeField(item) {
     supported: kind === 'relationship' || isSupportedFieldType(item.type),
     options: normalizeOptions(item.options),
     fileUploadConfig: normalizeFileConfig(item.file_upload_config),
+    // Sent back with a value, so a field edited meanwhile is a conflict. Null for standard fields.
+    version: item.version ?? null,
   }
 }
 

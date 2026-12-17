@@ -38,6 +38,7 @@ export function ErrorState({ error, onRetry, className }) {
       </span>
       <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
       <p className="max-w-md text-[13px] text-ink-2">{text}</p>
+      {error?.status >= 500 && error.requestId && <p className="text-xs text-ink-2 [overflow-wrap:anywhere]">Reference: {error.requestId}</p>}
       {onRetry && error?.status !== 403 && error?.status !== 404 && (
         <Button className="mt-1.5" onClick={onRetry}>
           Try again

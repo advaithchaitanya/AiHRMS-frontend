@@ -1,6 +1,6 @@
 /**
  * Purpose: The single error type for API work. Mirrors the backend error shape
- * { error: { code, message, details? } } and adds client-side codes for network failures and
+ * { error: { code, message, details?, requestId? } } and adds client-side codes for network failures and
  * endpoints the backend does not provide yet.
  */
 
@@ -8,19 +8,31 @@ export const ERROR_CODES = Object.freeze({
   NETWORK_ERROR: 'NETWORK_ERROR',
   ENDPOINT_UNAVAILABLE: 'ENDPOINT_UNAVAILABLE',
   MALFORMED_RESPONSE: 'MALFORMED_RESPONSE',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  PASSWORD_CHANGE_REQUIRED: 'PASSWORD_CHANGE_REQUIRED',
 })
 
 export class ApiError extends Error {
-  constructor({ status, code, message, details }) {
+  constructor({ status, code, message, details, requestId }) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.details = details
+    this.requestId = requestId
   }
 
-  /** Field-level messages from a VALIDATION_ERROR / CONFLICT: { fieldName: message }. */
+  /**
+   * Field-level messages from a VALIDATION_ERROR / CONFLICT: { fieldName: message }. The backend has
+   * two shapes: /core sends details.fields, the general API sends details: [{ path, message }] (the
+   * first message per path is kept).
+   */
   get fieldErrors() {
+    if (Array.isArray(this.details)) {
+      const fields = {}
+      for (const { path, message } of this.details) if (path && !(path in fields)) fields[path] = message
+      return fields
+    }
     return this.details?.fields && typeof this.details.fields === 'object' ? this.details.fields : {}
   }
 }

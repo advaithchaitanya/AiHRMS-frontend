@@ -3,10 +3,9 @@
  * initial password with a visibility toggle). Presentational: values, labels, options and errors
  * come from AddEmployeeDrawer.
  */
-import { Eye, EyeOff } from 'lucide-react'
-import { useState } from 'react'
-import { IconButton } from '../../../../shared/ui/buttons/IconButton.jsx'
+import { PASSWORD_MIN } from '../../../../shared/domain/employee/passwordRules.js'
 import { Input } from '../../../../shared/ui/inputs/Input.jsx'
+import { PasswordInput } from '../../../../shared/ui/inputs/PasswordInput.jsx'
 import { Select } from '../../../../shared/ui/inputs/Select.jsx'
 import { EMPLOYEE_LIMITS } from '../employees.api.js'
 
@@ -17,7 +16,6 @@ import { EMPLOYEE_LIMITS } from '../employees.api.js'
  *           onChange: (field: string, value: string) => void }} props
  */
 export function EmployeeCreationForm({ values, errors, labels, departmentOptions, designationOptions, departmentHelp, designationHelp, lookupsDisabled, onChange }) {
-  const [showPassword, setShowPassword] = useState(false)
   const bind = (field) => ({ value: values[field], error: errors[field], onChange: (event) => onChange(field, event.target.value) })
 
   return (
@@ -47,23 +45,12 @@ export function EmployeeCreationForm({ values, errors, labels, departmentOptions
         {...bind('designationId')}
       />
       <Input label={labels.email} required type="email" inputMode="email" autoComplete="off" spellCheck={false} maxLength={EMPLOYEE_LIMITS.email} {...bind('email')} />
-      <Input
+      <PasswordInput
         label="Initial password"
         required
-        type={showPassword ? 'text' : 'password'}
         autoComplete="new-password"
-        spellCheck={false}
-        help={`At least ${EMPLOYEE_LIMITS.passwordMin} characters. Share it with the employee securely; it can't be viewed again.`}
+        help={`At least ${PASSWORD_MIN} characters. Share it with the employee securely; it can't be viewed again.`}
         {...bind('password')}
-        addon={
-          <IconButton
-            icon={showPassword ? EyeOff : Eye}
-            label={showPassword ? 'Hide password' : 'Show password'}
-            aria-pressed={showPassword}
-            size={20}
-            onClick={() => setShowPassword((value) => !value)}
-          />
-        }
       />
     </>
   )

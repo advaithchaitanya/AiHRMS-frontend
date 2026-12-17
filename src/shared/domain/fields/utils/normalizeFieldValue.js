@@ -62,7 +62,7 @@ export function normalizeFieldValue(field, raw) {
       return Array.isArray(raw) ? { kind: 'tags', items: raw.map((key) => optionFor(field, key)) } : { kind: 'unsupported' }
     case 'FILE_UPLOAD': {
       const list = (Array.isArray(raw) ? raw : [raw]).filter((file) => file?.id)
-      return list.length ? { kind: 'files', files: list.map((file) => ({ id: file.id, name: file.name ?? 'Unnamed file', sizeBytes: file.size_bytes ?? null })) } : { kind: 'missing' }
+      return list.length ? { kind: 'files', files: list.map((file) => ({ id: file.id, name: file.name ?? 'Unnamed file', sizeBytes: file.size ?? null })) } : { kind: 'missing' }
     }
     default:
       return { kind: 'unsupported' }

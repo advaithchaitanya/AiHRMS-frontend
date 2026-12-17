@@ -1,10 +1,10 @@
 /**
- * Purpose: The only adapter for sign-in, session restore and sign-out (docs/API_CONTRACT.md §1).
- * It normalizes the session response into { user, tenant }.
+ * Purpose: The only adapter for sign-in, session restore, sign-out and the administrator's own
+ * password change (docs/API_CONTRACT.md §1). It normalizes the session response into { user, tenant }.
  *
  * BACKEND STATUS: served by nxt_hrms_backend (POST /auth/login with email, GET /auth/session,
- * POST /auth/logout), so SESSION_AVAILABLE is true.
- * The password is passed straight to the request body and never logged or stored.
+ * POST /auth/logout, POST /auth/change-password), so SESSION_AVAILABLE is true.
+ * Passwords are passed straight to the request body and never logged or stored.
  */
 import { ApiError, ERROR_CODES, endpointUnavailable } from '../shared/api/apiError.js'
 import { http } from '../shared/api/httpClient.js'
@@ -27,6 +27,8 @@ function normalizeSession(data) {
       email: user.office_email ?? '',
       photoUrl: user.photo_url ?? null,
       isTenantAdmin: user.is_tenant_admin === true,
+      // True after an administrator's reset: nothing else works until the password is changed.
+      passwordChangeRequired: user.password_change_required === true,
     },
     tenant: { id: tenant.id, name: tenant.name ?? '', code: tenant.code ?? '' },
   }
@@ -42,7 +44,7 @@ export async function signIn({ email, password }, signal) {
 export async function fetchSession(signal) {
   if (!SESSION_AVAILABLE) return endpointUnavailable('Sign-in')
   try {
-    return normalizeSession(await http.get('/auth/session', { signal }))
+    return normalizeSession(await http.get('/auth/session', { signal, reportSession: false }))
   } catch (error) {
     if (error?.status === 401) return null
     throw error
@@ -53,5 +55,15 @@ export async function fetchSession(signal) {
 export async function signOut() {
   if (!SESSION_AVAILABLE) return endpointUnavailable('Sign-out')
   await http.post('/auth/logout')
+  return null
+}
+
+/**
+ * POST /auth/change-password — 204 with a new session cookie; every other session and API token of
+ * this administrator ends. 400 VALIDATION_ERROR with paths currentPassword / newPassword.
+ */
+export async function changePassword({ currentPassword, newPassword }) {
+  if (!SESSION_AVAILABLE) return endpointUnavailable('Changing the password')
+  await http.post('/auth/change-password', { currentPassword, newPassword })
   return null
 }
