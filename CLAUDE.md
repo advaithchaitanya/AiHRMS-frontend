@@ -51,7 +51,7 @@ src/shared/hooks/             useApiQuery (abortable query), usePagedQuery (list
 src/modules/core/             paths.js, navigation.js, routes.jsx, setup/, organization/, departments/, designations/, audit/, api-tokens/,
                               components/ (ArchiveDrawer, ArchiveDialog, RestoreDialog, SaveError, recordColumns),
                               employee-configuration/ (tabs + employee-fields/ + collection-fields/),
-                              employees/ (directory, creation/, profile/, actions/, records/, components/, utils/)
+                              employees/ (directory/, creation/, profile/, actions/, records/, components/, utils/)
 src/modules/Onboarding/       intentionally empty
 docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVAILABLE flag
 ```
@@ -72,7 +72,7 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
   - Login: work email + password, validation, no double submit. Session expiry, change password and forced change of a temporary password.
   - Protected shell: collapsible primary sidebar; Setup sidebar shown only under `/setup`, which becomes a select on small screens.
   - Home: company card, greeting, quick access. Branding (`src/app/branding/`): `BrandImages` shows the logo and banner or their placeholders, `EditBrandingDrawer` changes them.
-  - Setup overview, organization details (the name can be edited), departments and designations (search, pages, add/edit drawers with dirty-close confirmation, archive with reassignment, restore, archived view; departments also have a tree and an employee picker for the head), and the employee directory (search, sorting, status, pagination).
+  - Setup overview, organization details (the name can be edited), departments and designations (search, pages, add/edit drawers with dirty-close confirmation, archive with reassignment, restore, archived view; departments also have a tree and an employee picker for the head), and the employee directory (search, filters in `directory/`, sorting, status, pagination).
   - Add employee (`modules/core/employees/creation/`): drawer with tenant-configured labels, department and designation lookups with compatibility filtering, and a password field. It is enabled only when `EMPLOYEE_CREATION_AVAILABLE` is true and setup is complete. The password is sent once and never kept.
   - Field editors (`employee-configuration/components/`, adapter `fieldConfiguration.api.js`): `CustomFieldsSection` adds, edits, archives, restores and clears the custom fields of employees or of one category; categories can be added, renamed, archived and restored. The editor includes options, file upload settings (single/multiple, file types, size limits), a live preview, free-slot types and confirmation when existing values are affected. Standard fields open an Edit standard field drawer for the display label.
     - Renaming standard fields is gated by a backend gap (contract §6.1, `STANDARD_LABEL_EDITING_AVAILABLE`): the form works, and Save is disabled with the reason.
@@ -86,7 +86,7 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
 - **Deferred:**
   - Bulk import and export.
   - Saving standard field labels (backend gap) and field version history.
-  - Directory filters and custom columns (the backend supports both).
+  - Choosing the directory's columns (the backend supports it).
   - A route-level unsaved-changes blocker for full pages (`useUnsavedChanges` is ready).
   - Tests and linting (no test runner or ESLint is installed).
 - **Waiting on the backend:** renaming standard fields.
