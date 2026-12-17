@@ -1,52 +1,17 @@
 /**
  * Purpose: Profile view (V4.1): a sticky section navigation that follows the scroll position and the
- * stacked sections. Field sections use a responsive 1/2/3-column grid (file fields span the full
- * width); collection sections list each record, or show why there is nothing to show.
+ * stacked sections: field values in a grid, and the records of each collection category.
  */
-import { FolderOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { FieldValueRenderer } from '../../../../shared/domain/fields/components/FieldValueRenderer.jsx'
-import { EmptyState } from '../../../../shared/ui/feedback/EmptyState.jsx'
 import { cx } from '../../../../shared/utils/cx.js'
-import { employeeProfilePath } from '../../paths.js'
+import { CollectionRecords } from '../records/CollectionRecords.jsx'
 import { employeeFieldValue } from '../utils/resolveProfileSections.js'
+import { FieldGrid } from './FieldGrid.jsx'
 
 const sectionDomId = (id) => `profile-section-${id}`
 
-function FieldGrid({ fields, valueOf }) {
-  return (
-    <div className="@container">
-      <dl className="grid gap-x-6 gap-y-4 @lg:grid-cols-2 @3xl:grid-cols-3">
-        {fields.map((field) => (
-          <div key={field.id} className={cx('min-w-0', field.type === 'FILE_UPLOAD' && 'col-span-full')}>
-            <dt className="mb-1 text-xs font-medium text-ink-2 [overflow-wrap:anywhere]">{field.label}</dt>
-            <dd className="text-sm font-medium text-ink">
-              <FieldValueRenderer field={field} value={valueOf(field)} employeeLink={employeeProfilePath} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  )
-}
-
-function CollectionBody({ section }) {
-  if (section.fields.length === 0) return <EmptyState icon={FolderOpen} title="No fields are configured for this category" description="Add fields in Collection fields to record information here." />
-  if (section.records.length === 0) return <EmptyState icon={FolderOpen} title="No records yet" description={`No ${section.title.toLowerCase()} records have been added for this employee.`} />
-  return (
-    <ol className="flex flex-col gap-3">
-      {section.records.map((record, index) => (
-        <li key={record.id} className="rounded-lg border border-line-soft bg-canvas p-4">
-          <p className="mb-3 text-xs font-semibold text-ink-2">Record {index + 1}</p>
-          <FieldGrid fields={section.fields} valueOf={(field) => record.values[field.id]} />
-        </li>
-      ))}
-    </ol>
-  )
-}
-
-/** @param {{ sections: ReturnType<typeof import('../utils/resolveProfileSections.js').resolveProfileSections>, profile: object }} props */
-export function EmployeeProfileView({ sections, profile }) {
+/** @param {{ sections: ReturnType<typeof import('../utils/resolveProfileSections.js').resolveProfileSections>, profile: object, reloading: boolean, onReload: () => void }} props */
+export function EmployeeProfileView({ sections, profile, reloading, onReload }) {
   const [active, setActive] = useState(sections[0]?.id)
 
   useEffect(() => {
@@ -96,7 +61,11 @@ export function EmployeeProfileView({ sections, profile }) {
             <h2 id={`${sectionDomId(section.id)}-title`} className="mb-4 text-base font-semibold text-ink [overflow-wrap:anywhere]">
               {section.title}
             </h2>
-            {section.type === 'fields' ? <FieldGrid fields={section.fields} valueOf={(field) => employeeFieldValue(field, profile)} /> : <CollectionBody section={section} />}
+            {section.type === 'fields' ? (
+              <FieldGrid fields={section.fields} valueOf={(field) => employeeFieldValue(field, profile)} />
+            ) : (
+              <CollectionRecords employeeId={profile.id} section={section} layout="cards" reloading={reloading} onReload={onReload} />
+            )}
           </section>
         ))}
       </div>

@@ -33,7 +33,7 @@ export function toFormValue(field, raw) {
 }
 
 /** @returns {string | string[] | null}  null clears the value */
-export function toRequestValue(field, value) {
+function toRequestValue(field, value) {
   if (field.type === 'EMPLOYEE') return value?.id ?? null
   if (field.type === 'MULTI_SELECT') return value.length ? [...value].sort() : null // order means nothing
   const text = value.trim()
@@ -41,10 +41,10 @@ export function toRequestValue(field, value) {
   return field.type === 'DATE_TIME' ? new Date(text).toISOString() : text
 }
 
-export const isSameValue = (field, a, b) => JSON.stringify(toRequestValue(field, a)) === JSON.stringify(toRequestValue(field, b))
+const isSameValue = (field, a, b) => JSON.stringify(toRequestValue(field, a)) === JSON.stringify(toRequestValue(field, b))
 
 /** What is wrong with a form value, or undefined. */
-export function fieldProblem(field, value) {
+function fieldProblem(field, value) {
   if (typeof value !== 'string' || !value.trim()) return undefined
   const text = value.trim()
   if (field.type === 'PHONE_NUMBER' && !PHONE_PATTERN.test(text)) return 'Enter a valid phone number: at least 5 digits, spaces and + - ( ) . only.'
@@ -52,5 +52,21 @@ export function fieldProblem(field, value) {
   return undefined
 }
 
-/** Fields of a form whose date or time is only half filled in: the browser reports those as empty. */
-export const incompleteFieldIds = (form) => [...form.elements].filter((element) => element.name && element.validity?.badInput).map((element) => element.name)
+/** { field id: message } for a form with FieldInputs. A half filled in date or time counts: the browser reports it as empty. */
+export function fieldProblems(fields, values, form) {
+  const problems = {}
+  for (const field of fields) {
+    const message = form.elements.namedItem(field.id)?.validity?.badInput ? 'Fill in the whole value, or clear it.' : fieldProblem(field, values[field.id])
+    if (message) problems[field.id] = message
+  }
+  return problems
+}
+
+/** What changed, as the API takes it: the values by field id, and the version of each of those fields. */
+export function changedValues(fields, values, initial) {
+  const changed = fields.filter((field) => !isSameValue(field, values[field.id], initial[field.id]))
+  return {
+    values: Object.fromEntries(changed.map((field) => [field.id, toRequestValue(field, values[field.id])])),
+    versions: Object.fromEntries(changed.map((field) => [field.id, field.version])),
+  }
+}

@@ -55,6 +55,7 @@ No lint or test scripts exist yet.
   - **Add employee:** labels come from the tenant's configuration. Department and designation pickers only offer compatible pairs. The initial password is sent once and never stored. The button is enabled only when the backend supports creation and the tenant has completed setup.
   - **Employee profile** (`/employees/:id`): a Profile view, and a Table view at `?view=table`. Every configured field is shown, with "Not provided" for missing values and empty states for collections.
   - **Edit:** every field except the photo and files. The employee code and work email are fixed, because they are used to sign in. If someone else changed the employee meanwhile, nothing is saved and the draft stays.
+  - **Collection records:** adding, editing, archiving and restoring the records of each category, in both views. Archived records have their own list. Nothing is deleted.
   - **Change status** (active, inactive, exited): first shows what stops it, such as people who report to them, and what it ends.
   - **Reset password:** shows a temporary password once. It is never stored.
 
@@ -65,7 +66,6 @@ No lint or test scripts exist yet.
 - directory filters and columns
 - saving standard field labels: the form works, but Save stays disabled until the backend supports it (API contract §6.1)
 - changing the photo and files of employees and records
-- adding and editing collection records
 - the branding editor
 - tests and linting
 
