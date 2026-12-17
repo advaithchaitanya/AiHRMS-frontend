@@ -36,7 +36,7 @@ export function RecordDrawer({ employeeId, section, record, onClose, onReload, o
   async function handleSubmit(event) {
     event.preventDefault()
     if (submitting) return
-    const problems = fieldProblems(start.fields, values, event.currentTarget)
+    const problems = fieldProblems(start.fields, values, start.values, event.currentTarget)
     setErrors(problems)
     setFormError(null)
     if (Object.keys(problems).length) {

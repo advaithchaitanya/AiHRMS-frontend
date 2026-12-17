@@ -311,6 +311,7 @@ Rules the backend must enforce (the frontend checks the same things first, but c
 - **Setup:** setup is complete (§7), otherwise 409 `SETUP_INCOMPLETE`. The UI enables the button only when `completed_at` is set.
 - **Names and code:**
   - `first_name`, `last_name` and `employee_code` are required and trimmed, at most 100 characters (`varchar(100)`); `middle_name` is optional.
+  - Names follow the rule in §10.1. A new `employee_code` holds A–Z, a–z, digits and `- _ / .` only; existing codes are not checked.
   - `employee_code` is unique per tenant, case-insensitively: 409 `CONFLICT` with `details.fields.employee_code`.
 - **Email:** `office_email` is required, a valid address, at most 254 characters. It must be unique (409 `CONFLICT` with `details.fields.office_email`). The scope depends on §2.1: global if email sign-in is approved, otherwise per tenant.
 - **Department and designation:**
@@ -376,7 +377,12 @@ The Profile view and the Table view (`?view=table`) both read this one response 
 - Each value in `values` needs the `version` of its field (§6) in `field_versions`.
 - `employee_code` and `office_email` are sign-in names and can't be edited.
 - **409** means nothing was saved: either the employee changed (no field named) or a field's definition did (named in `details.fields`). The draft stays and the admin can reload.
-- The manager must be active, not the employee and not anyone below them. Gender and marital status are free text, at most 50 characters.
+- The manager must be active, not the employee and not anyone below them.
+- **Values:** only a value that changes is checked, so an old one that breaks a newer rule never blocks another edit.
+  - Names: letters of any language, spaces, apostrophes, hyphens and dots, at least one letter. First and last name can't be emptied.
+  - `gender` and `marital_status` are DROP_DOWN fields with fixed `options` (§6); the value is the option key. Old free text is shown with "(no longer an option)".
+  - Phones (custom ones too): 10 digits not starting with 0, with or without `+91`; or `+`, a country code and 8–15 digits in all. Spaces, hyphens, dots and brackets may group the digits. Stored as typed, at most 30 characters.
+  - `date_of_birth`: from 1900, at least 18 years ago. Custom DATE and DATE_TIME: 1900 to 2100.
 - An inactive option may stay where it is already chosen, but can't be newly chosen.
 
 **Status:** `POST /employees/:id/status` `{ "status": "ACTIVE | INACTIVE | EXITED" }` (general API, `{ data }`):

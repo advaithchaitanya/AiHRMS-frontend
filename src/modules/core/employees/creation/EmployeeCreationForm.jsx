@@ -23,7 +23,7 @@ export function EmployeeCreationForm({ values, errors, labels, onChange }) {
         <Input label={`${labels.middleName} (optional)`} maxLength={EMPLOYEE_LIMITS.name} autoComplete="off" {...bind('middleName')} />
       </div>
       <Input label={labels.lastName} required maxLength={EMPLOYEE_LIMITS.name} autoComplete="off" {...bind('lastName')} />
-      <Input label={labels.code} required maxLength={EMPLOYEE_LIMITS.code} autoComplete="off" spellCheck={false} help="Must be unique in your organization." {...bind('code')} />
+      <Input label={labels.code} required maxLength={EMPLOYEE_LIMITS.code} autoComplete="off" spellCheck={false} help="Letters, digits and - _ / . Must be unique in your organization." {...bind('code')} />
       <PlacementFields labels={labels} value={{ departmentId: values.departmentId, designationId: values.designationId }} errors={errors} onChange={onChange} />
       <Input label={labels.email} required type="email" inputMode="email" autoComplete="off" spellCheck={false} maxLength={EMPLOYEE_LIMITS.email} {...bind('email')} />
       <PasswordInput

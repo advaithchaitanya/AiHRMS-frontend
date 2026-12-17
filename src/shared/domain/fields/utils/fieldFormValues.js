@@ -7,13 +7,21 @@ import { fileProblem, isPhoto } from './fileRules.js'
 
 export const TEXT_VALUE_MAX = 2000
 const MAX_LENGTH = { TEXT: TEXT_VALUE_MAX, PHONE_NUMBER: 30, EMAIL: 254 }
-const PHONE_PATTERN = /^(?=(?:\D*\d){5})[\d +().-]+$/
+// How the digits may be grouped, and which digits: 10 (India, with or without +91), or + and a country code.
+const PHONE_LAYOUT = /^\+?(?:\d|\(\d+\))(?:[ .-]{0,3}(?:\d|\(\d+\)))*$/
+const PHONE_DIGITS = /^(?:(?:\+91)?[1-9]\d{9}|\+(?!91)[1-9]\d{7,14})$/
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** The range of custom dates. */
+export const DATE_MIN = '1900-01-01'
+export const DATE_MAX = '2100-12-31'
 
 /** Whether FieldInput can edit this field. */
 export const isEditableField = (field) => field.type === 'EMPLOYEE' || (field.supported && field.kind !== 'relationship')
 
 export const maxLengthOf = (field) => MAX_LENGTH[field.type]
+
+const isPhoneNumber = (text) => PHONE_LAYOUT.test(text) && PHONE_DIGITS.test(text.replace(/[^\d+]/g, ''))
 
 const pad = (number) => String(number).padStart(2, '0')
 
@@ -54,16 +62,22 @@ function fieldProblem(field, value) {
   if (field.type === 'FILE_UPLOAD') return fileProblem(field, value)
   if (typeof value !== 'string' || !value.trim()) return undefined
   const text = value.trim()
-  if (field.type === 'PHONE_NUMBER' && !PHONE_PATTERN.test(text)) return 'Enter a valid phone number: at least 5 digits, spaces and + - ( ) . only.'
+  if (field.type === 'PHONE_NUMBER' && !isPhoneNumber(text)) return 'Enter a 10-digit phone number, or one starting with + and the country code.'
   if (field.type === 'EMAIL' && !EMAIL_PATTERN.test(text)) return 'Enter a valid email address, like name@company.com.'
+  if ((field.type === 'DATE' || field.type === 'DATE_TIME') && (text.slice(0, 10) < DATE_MIN || text.slice(0, 10) > DATE_MAX)) return 'Enter a year from 1900 to 2100.'
   return undefined
 }
 
-/** { field id: message } for a form with FieldInputs. A half filled in date or time counts: the browser reports it as empty. */
-export function fieldProblems(fields, values, form) {
+/**
+ * { field id: message } for a form with FieldInputs. Only changed values are checked, so an old one that breaks a
+ * newer rule doesn't block the rest. A half filled in date or time counts: the browser reports it as empty.
+ */
+export function fieldProblems(fields, values, initial, form) {
   const problems = {}
   for (const field of fields) {
-    const message = form.elements.namedItem(field.id)?.validity?.badInput ? 'Fill in the whole value, or clear it.' : fieldProblem(field, values[field.id])
+    let message
+    if (form.elements.namedItem(field.id)?.validity?.badInput) message = 'Fill in the whole value, or clear it.'
+    else if (!isSameValue(field, values[field.id], initial[field.id])) message = fieldProblem(field, values[field.id])
     if (message) problems[field.id] = message
   }
   return problems

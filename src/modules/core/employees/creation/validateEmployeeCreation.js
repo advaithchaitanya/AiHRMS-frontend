@@ -1,8 +1,9 @@
 /**
- * Purpose: Client-side checks for the Add employee form (required fields, lengths, email format,
+ * Purpose: Client-side checks for the Add employee form (required fields, lengths, names, code, email format,
  * password rules). Only designations that fit the department are offered (PlacementFields). The backend repeats every check and
  * also enforces uniqueness, which the browser cannot know.
  */
+import { codeProblem, nameProblem } from '../../../../shared/domain/employee/employeeRules.js'
 import { passwordProblem } from '../../../../shared/domain/employee/passwordRules.js'
 import { EMPLOYEE_LIMITS } from '../employees.api.js'
 
@@ -22,6 +23,10 @@ export function validateEmployeeCreation(values, { labels }) {
   const maxLength = (key, label, max) => {
     if (!errors[key] && values[key].trim().length > max) errors[key] = `${label} can be at most ${max} characters.`
   }
+  const follows = (key, problem) => {
+    const text = values[key].trim()
+    if (!errors[key] && text && problem(text)) errors[key] = problem(text)
+  }
 
   required('firstName', labels.firstName)
   required('lastName', labels.lastName)
@@ -31,6 +36,8 @@ export function validateEmployeeCreation(values, { labels }) {
   maxLength('middleName', labels.middleName, EMPLOYEE_LIMITS.name)
   maxLength('lastName', labels.lastName, EMPLOYEE_LIMITS.name)
   maxLength('code', labels.code, EMPLOYEE_LIMITS.code)
+  for (const key of ['firstName', 'middleName', 'lastName']) follows(key, nameProblem)
+  follows('code', codeProblem)
   if (!errors.email && (values.email.trim().length > EMPLOYEE_LIMITS.email || !EMAIL_PATTERN.test(values.email.trim()))) {
     errors.email = 'Enter a valid email address, like name@company.com.'
   }
