@@ -12,7 +12,7 @@ import { LoadingSpinner } from '../../../shared/ui/feedback/LoadingSpinner.jsx'
 import { Modal } from '../../../shared/ui/overlays/Modal.jsx'
 import { formatDateTime } from '../../../shared/utils/formatDate.js'
 import { ACTIONS, CHANNELS, getAuditLog, RECORD_TYPES } from './audit.api.js'
-import { changeRows, keyLabel, valueLines } from './auditValues.js'
+import { changeRows, keyLabel, recordName, valueLines } from './auditValues.js'
 
 const Lines = ({ lines }) =>
   lines.length === 0 ? (
@@ -80,7 +80,7 @@ export function AuditEntryDialog({ id, title, onClose }) {
           <Detail label="Browser or app">{entry.userAgent ?? 'Not recorded'}</Detail>
           {changedFields?.length > 0 && (
             <div className="sm:col-span-2">
-              <Detail label="Changed fields">{changedFields.map(keyLabel).join(', ')}</Detail>
+              <Detail label="Changed fields">{changedFields.map((key) => keyLabel(key, entry.names)).join(', ')}</Detail>
               {['employee', 'employee_collection_record'].includes(entry.entityType) && <p className="mt-1 text-xs text-ink-2">Personal values aren&apos;t kept in the audit log, only which fields changed.</p>}
             </div>
           )}
@@ -93,8 +93,8 @@ export function AuditEntryDialog({ id, title, onClose }) {
               caption="Removed values"
               query={query}
               columns={[
-                { key: 'id', header: entry.entityType === 'employee_collection_config' ? 'Record ID' : 'Employee ID', className: 'text-xs text-ink-2', render: (row) => row.id },
-                { key: 'value', header: 'Value', className: 'min-w-40', render: (row) => <Lines lines={valueLines(row.value, null)} /> },
+                { key: 'employee', header: 'Employee', className: 'min-w-36', render: (row) => recordName(row.id, entry.names) ?? row.id },
+                { key: 'value', header: 'Value', className: 'min-w-40', render: (row) => <Lines lines={valueLines(row.value, entry.names)} /> },
               ]}
               noun={['value', 'values']}
               empty={<EmptyState title="No values" description="Nothing was stored in this field." />}

@@ -62,7 +62,8 @@ export async function listAuditLogs({ from, to, ...filters }, page = 1, signal) 
 }
 
 /**
- * GET /audit-logs/:id?page=&pageSize= → the entry with oldValues, newValues, ipAddress and userAgent. A cleared field
+ * GET /audit-logs/:id?page=&pageSize= → the entry with oldValues, newValues, names (what the ids
+ * and internal keys in them stand for), ipAddress and userAgent. A cleared field
  * keeps a copy of its values: oldValues.values is one page of them, and valuesPage ({ page, pageSize, total }) says which.
  */
 export async function getAuditLog(id, page = 1, signal) {
