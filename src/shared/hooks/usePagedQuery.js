@@ -8,7 +8,7 @@ import { useApiQuery } from './useApiQuery.js'
 /**
  * @param {(page: number, signal: AbortSignal) => Promise<{ items: any[], total: number, pageSize: number }>} fetcher
  * @param {unknown[]} key  primitives that identify the list
- * @param {number} [version]  raise it to load the same page again
+ * @param {number|string|null} [version]  change it to load the same page again
  */
 export function usePagedQuery(fetcher, key, version = 0) {
   const listKey = JSON.stringify(key)

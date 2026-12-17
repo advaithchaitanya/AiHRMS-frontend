@@ -285,9 +285,9 @@ These use the backend's general API, not `/core`: camelCase bodies, responses wr
 `POST /core/employees/search`:
 
 ```json
-request  { "search": "", "filters": { … }, "sort": { "field": "name", "direction": "asc" }, "page": 1, "page_size": 25 }
+request  { "search": "", "filters": { … }, "columns": ["manager"], "sort": { "field": "name", "direction": "asc" }, "page": 1, "page_size": 25 }
 response { "items": [{ "id", "first_name", "middle_name", "last_name", "employee_code", "photo_url",
-                       "employment_status", "department": { "id", "name" } | null, "designation": { "id", "name" } | null }],
+                       "employment_status", "department": { "id", "name" } | null, "designation": { "id", "name" } | null, "values"? }],
            "total", "page", "page_size" }
 ```
 
@@ -298,7 +298,11 @@ response { "items": [{ "id", "first_name", "middle_name", "last_name", "employee
   - 400 with `details.fields["filters.…"]` for an archived field or an unknown option. The UI then offers to clear the filters.
 - Search matches the full name or the code. Filtering, sorting and pagination run on the server; the frontend never downloads the whole table.
 - If a page is out of range, the response returns an empty `items` with the real `total`, and the UI steps back to the last page.
-- The backend also accepts `columns` (its docs/api.md); the UI doesn't use it yet. Export has no contract.
+- `columns` is optional: up to 50 field keys. Each item then has `values`, by field key and encoded as in the profile (§10); a key without a value is left out.
+  - Available: `office_email`, `primary_phone_number`, `alternative_phone_number`, `date_of_birth`, `gender`, `marital_status`, `manager`, and active custom fields except files.
+  - 400 with `details.fields["columns.<position>"]` for an archived or unavailable field. The UI then loads the configuration again and drops the field.
+  - The choice is kept in the browser (field keys only), not on the server.
+- Export has no contract.
 
 ### 9.1 Create employee
 
@@ -456,7 +460,6 @@ The following V4.1 capabilities have no contract yet, and their screens are not 
 
 - bulk import
 - export (PDF, XLSX, CSV ZIP)
-- column customization in the directory (the backend supports it: `columns` in `POST /core/employees/search`)
 - standard field label editing (§6.1)
 - field version history
 

@@ -1,12 +1,12 @@
 /**
  * Purpose: Employee directory (V4.1, full width, no Setup sidebar): debounced server-side search by
- * name or code, filters, sorting (?sort=), the default columns (name with avatar and code, department,
- * designation, status) linking to each profile, pagination, and the Add employee action (enabled once the backend supports it and the
+ * name or code, filters, sorting (?sort=), the chosen columns (by default name with avatar and code,
+ * department, designation, status) linking to each profile, pagination, and the Add employee action (enabled once the backend supports it and the
  * tenant has completed setup). Cells stay on one line and the table scrolls sideways, as in V4.1.
  * Shows genuine loading, empty, error and not-connected states.
  */
 import { Columns3, ListFilter, Plus, Users, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { APP_PATHS } from '../../../app/config/appPaths.js'
 import { useSession } from '../../../auth/useSession.js'
@@ -29,30 +29,37 @@ import { employeeProfilePath } from '../paths.js'
 import { getSetupStatus } from '../setup/setup.api.js'
 import { EmploymentStatusTag } from './components/EmploymentStatusTag.jsx'
 import { AddEmployeeDrawer } from './creation/AddEmployeeDrawer.jsx'
+import { ColumnValue } from './directory/ColumnValue.jsx'
+import { DirectoryColumns } from './directory/DirectoryColumns.jsx'
 import { DirectoryFilters } from './directory/DirectoryFilters.jsx'
 import { NO_FILTERS, toSearchFilters } from './directory/filters.js'
+import { useDirectoryColumns } from './directory/useDirectoryColumns.js'
 import { useDirectoryState } from './directory/useDirectoryState.js'
 import { DIRECTORY_AVAILABLE, EMPLOYEE_CREATION_AVAILABLE, searchEmployees } from './employees.api.js'
 
-const columns = [
-  {
-    key: 'name',
-    header: 'Employee',
-    className: 'py-[15px] whitespace-nowrap',
-    render: (row) => (
-      <Link to={employeeProfilePath(row.id)} className="group flex items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-primary">
-        <Avatar initials={getInitials(row.firstName, row.lastName)} photoUrl={row.photoUrl} />
-        <span className="min-w-0">
-          <strong className="block font-semibold text-ink group-hover:text-primary-hover group-hover:underline">{formatPersonName(row)}</strong>
-          <span className="block text-xs text-ink-2">{row.code}</span>
-        </span>
-      </Link>
-    ),
-  },
+const NAME_COLUMN = {
+  key: 'name',
+  header: 'Employee',
+  className: 'py-[15px] whitespace-nowrap',
+  render: (row) => (
+    <Link to={employeeProfilePath(row.id)} className="group flex items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-primary">
+      <Avatar initials={getInitials(row.firstName, row.lastName)} photoUrl={row.photoUrl} />
+      <span className="min-w-0">
+        <strong className="block font-semibold text-ink group-hover:text-primary-hover group-hover:underline">{formatPersonName(row)}</strong>
+        <span className="block text-xs text-ink-2">{row.code}</span>
+      </span>
+    </Link>
+  ),
+}
+
+// Keys as in DEFAULT_COLUMNS (directory/useDirectoryColumns.js).
+const ROW_COLUMNS = [
   { key: 'department', header: 'Department', className: 'whitespace-nowrap', render: (row) => row.department ?? <span className="text-ink-2">Not assigned</span> },
   { key: 'designation', header: 'Designation', className: 'whitespace-nowrap', render: (row) => row.designation ?? <span className="text-ink-2">Not assigned</span> },
-  { key: 'status', header: 'Status', className: 'whitespace-nowrap', render: (row) => <EmploymentStatusTag status={row.employmentStatus} /> },
+  { key: 'employment_status', header: 'Status', className: 'whitespace-nowrap', render: (row) => <EmploymentStatusTag status={row.employmentStatus} /> },
 ]
+
+const toColumn = (field) => ({ key: field.id, header: field.label, className: 'whitespace-nowrap', render: (row) => <ColumnValue field={field} value={row.values[field.id]} /> })
 
 // The URL value of each sort order; the first is the default.
 const SORTS = {
@@ -75,17 +82,27 @@ export function EmployeesPage() {
   const { tenant } = useSession()
   const toast = useToast()
   const { search, setSearch, debouncedSearch, filters, setFilters } = useDirectoryState(tenant?.id)
-  const [filtering, setFiltering] = useState(false)
-  const [panelKey, setPanelKey] = useState(0) // a new key loads the panel's fields and options again
+  const [panel, setPanel] = useState(null) // 'filters' or 'columns', the one that is open
+  const togglePanel = (name) => setPanel((open) => (open === name ? null : name))
+  const [panelKey, setPanelKey] = useState(0) // a new key loads the filters' fields and options again
   const location = useLocation()
   const [params, setParams] = useSearchParams()
   const sortKey = Object.hasOwn(SORTS, params.get('sort') ?? '') ? params.get('sort') : 'name'
   const [adding, setAdding] = useState(false)
   const { request, count: filterCount } = toSearchFilters(filters)
   const filterKey = useDebounce(JSON.stringify(request) ?? '') // several quick choices are one request
+  const columns = useDirectoryColumns(tenant?.id, panel === 'columns')
+  const extraKey = columns.waiting ? null : JSON.stringify(columns.extra.map((field) => field.id))
+  const loadedKey = useDebounce(extraKey)
   const query = usePagedQuery(
-    (page, signal) => searchEmployees({ search: debouncedSearch, filters: filterKey ? JSON.parse(filterKey) : undefined, sort: SORTS[sortKey].sort, page }, signal),
+    async (page, signal) => {
+      if (loadedKey === null) return null
+      const columnIds = JSON.parse(loadedKey)
+      const result = await searchEmployees({ search: debouncedSearch, filters: filterKey ? JSON.parse(filterKey) : undefined, columns: columnIds, sort: SORTS[sortKey].sort, page }, signal)
+      return { ...result, columnIds }
+    },
     ['employees', tenant?.id, debouncedSearch, filterKey, sortKey],
+    loadedKey, // other columns, same page
   )
   const setup = useApiQuery((signal) => getSetupStatus(signal), ['setup', tenant?.id])
   const blockedReason = addBlockedReason(setup)
@@ -110,10 +127,25 @@ export function EmployeesPage() {
       Clear filters
     </Button>
   )
+
+  // A chosen field was archived meanwhile: loading the fields again drops it, and the list follows.
+  const columnGone = query.error?.status === 400 && Object.keys(query.error.fieldErrors).some((path) => path.startsWith('columns'))
+  const reloadColumns = columns.reload
+  useEffect(() => {
+    if (columnGone) reloadColumns()
+  }, [columnGone, reloadColumns])
+  const recovering = columnGone && (columns.loading || extraKey !== loadedKey || query.loading)
+
+  // A new column appears together with its values.
+  const shownColumns = [
+    NAME_COLUMN,
+    ...ROW_COLUMNS.filter((column) => columns.chosen.includes(column.key)),
+    ...columns.extra.filter((field) => data?.columnIds.includes(field.id)).map(toColumn),
+  ]
   const narrowedBy = [debouncedSearch && 'search', filterKey && 'filters'].filter(Boolean).join(' and ')
 
   let body
-  if (query.loading && !data) body = <LoadingSpinner label="Loading employees…" />
+  if ((!data && !query.error) || recovering) body = <LoadingSpinner label="Loading employees…" />
   else if (filterGone) body = <EmptyState icon={ListFilter} title="These filters no longer work" description="A field or option you filtered by has been changed or removed. Clear the filters and choose again." action={clearFilters} />
   else if (query.error) body = <ErrorState error={query.error} onRetry={query.reload} />
   else
@@ -125,7 +157,7 @@ export function EmployeesPage() {
         </p>
         <DataTable
           caption="Employees"
-          columns={columns}
+          columns={shownColumns}
           rows={data.items}
           getRowKey={(row) => row.id}
           busy={query.loading}
@@ -187,19 +219,35 @@ export function EmployeesPage() {
           <Button
             icon={ListFilter}
             variant={filterCount ? 'selected' : 'secondary'}
-            aria-expanded={filtering}
-            aria-controls={filtering ? 'directory-filters' : undefined}
+            aria-expanded={panel === 'filters'}
+            aria-controls={panel === 'filters' ? 'directory-filters' : undefined}
             disabled={!DIRECTORY_AVAILABLE}
-            onClick={() => setFiltering((open) => !open)}
+            onClick={() => togglePanel('filters')}
           >
             {filterCount ? `Filters (${filterCount})` : 'Filters'}
           </Button>
-          <Button icon={Columns3} disabled title="Column customization isn't available in this version.">
+          <Button
+            icon={Columns3}
+            variant={columns.isDefault ? 'secondary' : 'selected'}
+            aria-expanded={panel === 'columns'}
+            aria-controls={panel === 'columns' ? 'directory-columns' : undefined}
+            disabled={!DIRECTORY_AVAILABLE}
+            onClick={() => togglePanel('columns')}
+          >
             Columns
           </Button>
           {anyFilter && clearFilters}
         </div>
-        {filtering && <DirectoryFilters key={panelKey} id="directory-filters" tenantId={tenant?.id} filters={filters} onChange={setFilters} />}
+        {panel === 'filters' && <DirectoryFilters key={panelKey} id="directory-filters" tenantId={tenant?.id} filters={filters} onChange={setFilters} />}
+        {panel === 'columns' && <DirectoryColumns id="directory-columns" columns={columns} />}
+        {panel !== 'columns' && columns.error && !columns.available && (
+          <p role="alert" className="mt-3 flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
+            Some of your columns couldn't be loaded.
+            <Button variant="link" size="sm" onClick={columns.reload}>
+              Try again
+            </Button>
+          </p>
+        )}
         {body}
       </section>
 
