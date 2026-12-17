@@ -8,6 +8,7 @@ import { FieldInput } from '../../../../shared/domain/fields/components/FieldInp
 import { changedValues, fieldProblems, isEditableField, toFormValue } from '../../../../shared/domain/fields/utils/fieldFormValues.js'
 import { uploadProblem } from '../../../../shared/domain/fields/utils/fileRules.js'
 import { STANDARD_FIELD_KEYS as K } from '../../../../shared/domain/employee/constants/standardEmployeeFields.js'
+import { BIRTH_DATE_MIN, birthDateMax, birthDateProblem, nameProblem } from '../../../../shared/domain/employee/employeeRules.js'
 import { useFocusInvalid } from '../../../../shared/hooks/useFocusInvalid.js'
 import { Input } from '../../../../shared/ui/inputs/Input.jsx'
 import { Drawer } from '../../../../shared/ui/overlays/Drawer.jsx'
@@ -17,7 +18,10 @@ import { EMPLOYEE_LIMITS, updateEmployee } from '../employees.api.js'
 import { employeeFieldValue } from '../utils/resolveProfileSections.js'
 
 const FIXED = new Set([K.employeeCode, K.officeEmail])
+// Can be changed but not emptied. An employee who never had one can still be edited.
 const REQUIRED = new Set([K.firstName, K.lastName])
+// What the type of a standard field doesn't say.
+const RULES = { [K.firstName]: nameProblem, [K.middleName]: nameProblem, [K.lastName]: nameProblem, [K.dateOfBirth]: birthDateProblem }
 // The API names these by column, the configuration by meaning.
 const COLUMNS = { [K.department]: 'department_id', [K.designation]: 'designation_id', [K.manager]: 'manager_id' }
 const columnOf = (id) => COLUMNS[id] ?? id
@@ -28,10 +32,9 @@ const isStandard = (field) => field.defaultLabel !== null
 /** What the control of a standard field needs beyond its type. */
 function standardProps(field) {
   if (!isStandard(field)) return {}
-  if (field.id === K.dateOfBirth) return { min: '1900-01-01', max: new Date().toLocaleDateString('sv') } // sv: YYYY-MM-DD
+  if (field.id === K.dateOfBirth) return { min: BIRTH_DATE_MIN, max: birthDateMax() }
   if (field.id === K.manager) return { help: 'Only active employees can be chosen.' }
-  if (field.type !== 'TEXT') return {}
-  return { singleLine: true, maxLength: [K.gender, K.maritalStatus].includes(field.id) ? EMPLOYEE_LIMITS.shortText : EMPLOYEE_LIMITS.name }
+  return field.type === 'TEXT' ? { singleLine: true, maxLength: EMPLOYEE_LIMITS.name } : {}
 }
 
 /**
@@ -61,14 +64,21 @@ export function EditEmployeeDrawer({ profile, sections, onClose, onReload, onSav
   const dirty = Object.keys(changes.standard).length + Object.keys(changes.values).length > 0
   const labelOf = (id) => start.groups.flatMap((group) => group.fields).find((field) => field.id === id)?.label
 
+  const isRequired = (field) => REQUIRED.has(field.id) && start.values[field.id] !== ''
+
   function change(id, value) {
     setValues((current) => ({ ...current, [id]: value }))
     setErrors((current) => ({ ...current, [id]: undefined }))
   }
 
   function validate(form) {
-    const found = fieldProblems(start.editable, values, form)
-    for (const field of start.editable) if (REQUIRED.has(field.id) && !values[field.id].trim()) found[field.id] = `Enter the ${field.label.toLowerCase()}.`
+    const found = fieldProblems(start.editable, values, start.values, form)
+    for (const field of start.editable) {
+      if (isRequired(field) && !values[field.id].trim()) found[field.id] = `Enter the ${field.label.toLowerCase()}.`
+      const changed = changes.standard[field.id]
+      const problem = changed && RULES[field.id]?.(changed)
+      if (problem) found[field.id] = problem
+    }
     if (start.placement.departmentId && !placement.departmentId) found[K.department] = `Choose a ${labelOf(K.department).toLowerCase()}.`
     if (start.placement.designationId && !placement.designationId) found[K.designation] = `Choose a ${labelOf(K.designation).toLowerCase()}.`
     return found
@@ -157,7 +167,7 @@ export function EditEmployeeDrawer({ profile, sections, onClose, onReload, onSav
                   initialValue={start.values[field.id]}
                   onChange={(value) => change(field.id, value)}
                   error={errors[field.id]}
-                  required={REQUIRED.has(field.id)}
+                  required={isRequired(field)}
                   excludeEmployeeId={field.id === K.manager ? start.profile.id : undefined}
                   {...standardProps(field)}
                 />

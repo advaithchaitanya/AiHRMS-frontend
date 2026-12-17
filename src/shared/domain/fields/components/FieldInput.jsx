@@ -6,14 +6,14 @@ import { Input } from '../../../ui/inputs/Input.jsx'
 import { Select } from '../../../ui/inputs/Select.jsx'
 import { Textarea } from '../../../ui/inputs/Textarea.jsx'
 import { EmployeePicker } from '../../employee/components/EmployeePicker.jsx'
-import { maxLengthOf } from '../utils/fieldFormValues.js'
+import { DATE_MAX, DATE_MIN, maxLengthOf } from '../utils/fieldFormValues.js'
 import { FileInput } from './FileInput.jsx'
 
 const INPUT_PROPS = {
   EMAIL: { type: 'email', inputMode: 'email', spellCheck: false },
   PHONE_NUMBER: { type: 'tel', inputMode: 'tel' },
-  DATE: { type: 'date', max: '9999-12-31' },
-  DATE_TIME: { type: 'datetime-local', max: '9999-12-31T23:59' },
+  DATE: { type: 'date', min: DATE_MIN, max: DATE_MAX },
+  DATE_TIME: { type: 'datetime-local', min: `${DATE_MIN}T00:00`, max: `${DATE_MAX}T23:59` },
   TIME: { type: 'time' },
 }
 
@@ -69,11 +69,14 @@ export function FieldInput({ field, value, initialValue, onChange, error, requir
     const chosenBefore = [initialValue].flat()
     const options = field.options.filter((option) => option.active || chosenBefore.includes(option.value))
     if (field.type === 'MULTI_SELECT') return <MultiSelect {...shared} options={options} value={value} onChange={onChange} />
+    const choices = options.map((option) => ({ value: option.value, label: optionLabel(option) }))
+    // Free text from before the field had options: shown until something else is chosen.
+    if (initialValue && !field.options.some((option) => option.value === initialValue)) choices.unshift({ value: initialValue, label: `${initialValue} (no longer an option)` })
     return (
       <Select
         {...shared}
         emptyLabel="Not provided"
-        options={options.map((option) => ({ value: option.value, label: optionLabel(option) }))}
+        options={choices}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

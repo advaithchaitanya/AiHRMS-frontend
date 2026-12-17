@@ -4,8 +4,13 @@
  * rather than being guessed.
  */
 import { normalizeEmployeeReference } from '../../employee/employeeLookup.api.js'
+import { DATE_MAX, DATE_MIN } from './fieldFormValues.js'
 
 const isEmpty = (raw) => raw === null || raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0)
+
+// A year such as 0026 would read as 2026 (or 1926) once formatted, so it is shown as it is stored.
+const isOddDate = (text) => /^\d{4}-\d{2}-\d{2}/.test(text) && (text.slice(0, 10) < DATE_MIN || text.slice(0, 10) > DATE_MAX)
+const ODD_DATE_NOTE = 'check the year'
 
 function parseLocalDate(text) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
@@ -42,10 +47,12 @@ export function normalizeFieldValue(field, raw) {
     case 'PHONE_NUMBER':
       return { kind: 'text', text: String(raw) }
     case 'DATE': {
+      if (isOddDate(String(raw))) return { kind: 'text', text: String(raw), note: ODD_DATE_NOTE }
       const date = parseLocalDate(String(raw))
       return date ? { kind: 'text', text: date.toLocaleDateString(undefined, { dateStyle: 'medium' }) } : { kind: 'text', text: String(raw), note: 'unrecognized date' }
     }
     case 'DATE_TIME': {
+      if (isOddDate(String(raw))) return { kind: 'text', text: `${String(raw).slice(0, 16).replace('T', ' ')} UTC`, note: ODD_DATE_NOTE }
       const date = new Date(raw)
       return Number.isNaN(date.getTime()) ? { kind: 'text', text: String(raw), note: 'unrecognized date and time' } : { kind: 'text', text: date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) }
     }

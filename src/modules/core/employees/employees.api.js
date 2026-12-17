@@ -21,9 +21,9 @@ export const DIRECTORY_PAGE_SIZE = 25
 
 /**
  * Column limits from 0002_v1_schema.sql (names varchar(100), code varchar(100), office_email
- * varchar(254), gender and marital status varchar(50)). Password rules: shared/domain/employee/passwordRules.js.
+ * varchar(254)). What names and codes may hold: shared/domain/employee/employeeRules.js; passwords: passwordRules.js.
  */
-export const EMPLOYEE_LIMITS = Object.freeze({ name: 100, code: 100, email: 254, shortText: 50 })
+export const EMPLOYEE_LIMITS = Object.freeze({ name: 100, code: 100, email: 254 })
 
 const ref = (item) => (item?.id ? { id: item.id, name: item.name ?? '' } : null)
 
