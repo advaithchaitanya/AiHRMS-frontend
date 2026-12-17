@@ -285,16 +285,20 @@ These use the backend's general API, not `/core`: camelCase bodies, responses wr
 `POST /core/employees/search`:
 
 ```json
-request  { "search": "", "sort": { "field": "name", "direction": "asc" }, "page": 1, "page_size": 25 }
+request  { "search": "", "filters": { … }, "sort": { "field": "name", "direction": "asc" }, "page": 1, "page_size": 25 }
 response { "items": [{ "id", "first_name", "middle_name", "last_name", "employee_code", "photo_url",
                        "employment_status", "department": { "id", "name" } | null, "designation": { "id", "name" } | null }],
            "total", "page", "page_size" }
 ```
 
-- `sort.field` is `name` or `employee_code`. Every employment status is listed.
+- `sort.field` is `name` or `employee_code`. Without a status filter, every employment status is listed.
+- `filters` is optional. An employee must match every filter, and any one value within it:
+  - `employment_status`, `department_ids`, `designation_ids`, `manager_ids`: lists of 1 to 100 values; a `null` id means "not assigned". Departments below a chosen one aren't included.
+  - `custom`: by field key, `{ "any_of": [option keys] }` for drop-down and multi-select fields (inactive options too), `{ "from", "to" }` for date fields, both days included and either optional.
+  - 400 with `details.fields["filters.…"]` for an archived field or an unknown option. The UI then offers to clear the filters.
 - Search matches the full name or the code. Filtering, sorting and pagination run on the server; the frontend never downloads the whole table.
 - If a page is out of range, the response returns an empty `items` with the real `total`, and the UI steps back to the last page.
-- Filters, column selection and export use a request extension that will be specified together with the backend filter allowlist.
+- The backend also accepts `columns` (its docs/api.md); the UI doesn't use it yet. Export has no contract.
 
 ### 9.1 Create employee
 
@@ -452,7 +456,7 @@ The following V4.1 capabilities have no contract yet, and their screens are not 
 
 - bulk import
 - export (PDF, XLSX, CSV ZIP)
-- directory filters and column customization (the backend supports both now: `POST /core/employees/search` in its docs/api.md)
+- column customization in the directory (the backend supports it: `columns` in `POST /core/employees/search`)
 - standard field label editing (§6.1)
 - field version history
 

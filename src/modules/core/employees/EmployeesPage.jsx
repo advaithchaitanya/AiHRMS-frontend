@@ -1,13 +1,13 @@
 /**
  * Purpose: Employee directory (V4.1, full width, no Setup sidebar): debounced server-side search by
- * name or code, sorting (?sort=), the default columns (name with avatar and code, department,
+ * name or code, filters, sorting (?sort=), the default columns (name with avatar and code, department,
  * designation, status) linking to each profile, pagination, and the Add employee action (enabled once the backend supports it and the
  * tenant has completed setup). Cells stay on one line and the table scrolls sideways, as in V4.1.
  * Shows genuine loading, empty, error and not-connected states.
  */
-import { Columns3, Plus, Users } from 'lucide-react'
+import { Columns3, ListFilter, Plus, Users, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { APP_PATHS } from '../../../app/config/appPaths.js'
 import { useSession } from '../../../auth/useSession.js'
 import { useDebounce } from '../../../shared/hooks/useDebounce.js'
@@ -29,6 +29,9 @@ import { employeeProfilePath } from '../paths.js'
 import { getSetupStatus } from '../setup/setup.api.js'
 import { EmploymentStatusTag } from './components/EmploymentStatusTag.jsx'
 import { AddEmployeeDrawer } from './creation/AddEmployeeDrawer.jsx'
+import { DirectoryFilters } from './directory/DirectoryFilters.jsx'
+import { NO_FILTERS, toSearchFilters } from './directory/filters.js'
+import { useDirectoryState } from './directory/useDirectoryState.js'
 import { DIRECTORY_AVAILABLE, EMPLOYEE_CREATION_AVAILABLE, searchEmployees } from './employees.api.js'
 
 const columns = [
@@ -71,12 +74,19 @@ function addBlockedReason(setup) {
 export function EmployeesPage() {
   const { tenant } = useSession()
   const toast = useToast()
-  const [search, setSearch] = useState('')
+  const { search, setSearch, debouncedSearch, filters, setFilters } = useDirectoryState(tenant?.id)
+  const [filtering, setFiltering] = useState(false)
+  const [panelKey, setPanelKey] = useState(0) // a new key loads the panel's fields and options again
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
   const sortKey = Object.hasOwn(SORTS, params.get('sort') ?? '') ? params.get('sort') : 'name'
   const [adding, setAdding] = useState(false)
-  const debouncedSearch = useDebounce(search.trim())
-  const query = usePagedQuery((page, signal) => searchEmployees({ search: debouncedSearch, sort: SORTS[sortKey].sort, page }, signal), ['employees', tenant?.id, debouncedSearch, sortKey])
+  const { request, count: filterCount } = toSearchFilters(filters)
+  const filterKey = useDebounce(JSON.stringify(request) ?? '') // several quick choices are one request
+  const query = usePagedQuery(
+    (page, signal) => searchEmployees({ search: debouncedSearch, filters: filterKey ? JSON.parse(filterKey) : undefined, sort: SORTS[sortKey].sort, page }, signal),
+    ['employees', tenant?.id, debouncedSearch, filterKey, sortKey],
+  )
   const setup = useApiQuery((signal) => getSetupStatus(signal), ['setup', tenant?.id])
   const blockedReason = addBlockedReason(setup)
 
@@ -88,15 +98,30 @@ export function EmployeesPage() {
     query.reload()
   }
 
+  // A field or option in the filters was archived or removed meanwhile.
+  const filterGone = query.error?.status === 400 && Object.keys(query.error.fieldErrors).some((path) => path.startsWith('filters'))
+  const anyFilter = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS)
+  function handleClearFilters() {
+    setFilters(NO_FILTERS)
+    if (filterGone) setPanelKey((key) => key + 1)
+  }
+  const clearFilters = (
+    <Button variant="link" size="sm" icon={X} onClick={handleClearFilters}>
+      Clear filters
+    </Button>
+  )
+  const narrowedBy = [debouncedSearch && 'search', filterKey && 'filters'].filter(Boolean).join(' and ')
+
   let body
   if (query.loading && !data) body = <LoadingSpinner label="Loading employees…" />
+  else if (filterGone) body = <EmptyState icon={ListFilter} title="These filters no longer work" description="A field or option you filtered by has been changed or removed. Clear the filters and choose again." action={clearFilters} />
   else if (query.error) body = <ErrorState error={query.error} onRetry={query.reload} />
   else
     body = (
       <>
         <p className="mt-[18px] mb-[11px] text-xs text-ink-2" role="status">
           {data.total} {data.total === 1 ? 'employee' : 'employees'}
-          {debouncedSearch && ' match your search'}
+          {narrowedBy && ` ${data.total === 1 ? 'matches' : 'match'} your ${narrowedBy}`}
         </p>
         <DataTable
           caption="Employees"
@@ -105,8 +130,13 @@ export function EmployeesPage() {
           getRowKey={(row) => row.id}
           busy={query.loading}
           empty={
-            debouncedSearch ? (
-              <EmptyState icon={Users} title="No employees match your search" description="Check the spelling or search by employee code." />
+            narrowedBy ? (
+              <EmptyState
+                icon={Users}
+                title={`No employees match your ${narrowedBy}`}
+                description={filterKey ? 'Try fewer or other filters.' : 'Check the spelling or search by employee code.'}
+                action={filterKey && clearFilters}
+              />
             ) : (
               <EmptyState icon={Users} title="No employees yet" description="Employees appear here once they are added to your organization." />
             )
@@ -145,7 +175,7 @@ export function EmployeesPage() {
               aria-label="Sort employees"
               className={controlClass(false)}
               value={sortKey}
-              onChange={(event) => setParams(event.target.value === 'name' ? {} : { sort: event.target.value }, { replace: true })}
+              onChange={(event) => setParams(event.target.value === 'name' ? {} : { sort: event.target.value }, { replace: true, state: location.state })}
             >
               {Object.entries(SORTS).map(([value, { label }]) => (
                 <option key={value} value={value}>
@@ -154,10 +184,22 @@ export function EmployeesPage() {
               ))}
             </select>
           </div>
+          <Button
+            icon={ListFilter}
+            variant={filterCount ? 'selected' : 'secondary'}
+            aria-expanded={filtering}
+            aria-controls={filtering ? 'directory-filters' : undefined}
+            disabled={!DIRECTORY_AVAILABLE}
+            onClick={() => setFiltering((open) => !open)}
+          >
+            {filterCount ? `Filters (${filterCount})` : 'Filters'}
+          </Button>
           <Button icon={Columns3} disabled title="Column customization isn't available in this version.">
             Columns
           </Button>
+          {anyFilter && clearFilters}
         </div>
+        {filtering && <DirectoryFilters key={panelKey} id="directory-filters" tenantId={tenant?.id} filters={filters} onChange={setFilters} />}
         {body}
       </section>
 
