@@ -6,6 +6,7 @@ import { formatDateTime } from '../../../shared/utils/formatDate.js'
 import { formatFileSize } from '../../../shared/utils/formatFileSize.js'
 
 const FILE_TYPES = new Set(['PDF', 'JPEG', 'PNG'])
+const IMAGES = new Set(['photo', 'logo', 'banner'])
 const TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d/
 // Shown elsewhere in the entry.
 const HIDDEN = new Set(['changed_fields', 'mcp_token', 'values'])
@@ -36,7 +37,7 @@ export function valueLines(value, actor, key = '') {
   }
   if (Array.isArray(value)) return value.flatMap((item) => valueLines(item, actor))
   if (isFile(value)) return [fileText(value)]
-  if (key === 'photo') return ['A photo'] // the entry that removes one has its id only
+  if (IMAGES.has(key)) return [`A ${key}`] // the entry that removes one has its id only
   if ('label' in value) return [value.is_active === false ? `${value.label} (inactive)` : String(value.label)]
   return Object.entries(value).map(([name, item]) => `${keyLabel(name)}: ${valueLines(item, actor, name).join(', ') || 'none'}`)
 }
