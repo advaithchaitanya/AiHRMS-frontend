@@ -7,6 +7,7 @@ const EMPLOYEE_CONFIGURATION = `${SETUP}/employee-configuration`
 
 export const CORE_PATHS = Object.freeze({
   setup: SETUP,
+  organization: `${SETUP}/organization`,
   departments: `${SETUP}/departments`,
   designations: `${SETUP}/designations`,
   employeeConfiguration: EMPLOYEE_CONFIGURATION,

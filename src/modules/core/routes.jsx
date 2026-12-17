@@ -1,5 +1,5 @@
 /**
- * Purpose: Core's route objects (Setup, Departments, Designations, Employee configuration, the
+ * Purpose: Core's route objects (Setup, Organization details, Departments, Designations, Employee configuration, the
  * Employee directory and employee profiles), mounted by the app router inside the protected tenant admin layout.
  */
 import { Navigate } from 'react-router'
@@ -10,11 +10,13 @@ import { DepartmentsPage } from './departments/DepartmentsPage.jsx'
 import { DesignationsPage } from './designations/DesignationsPage.jsx'
 import { EmployeesPage } from './employees/EmployeesPage.jsx'
 import { EmployeeProfilePage } from './employees/profile/EmployeeProfilePage.jsx'
+import { OrganizationPage } from './organization/OrganizationPage.jsx'
 import { CORE_PATHS } from './paths.js'
 import { SetupOverviewPage } from './setup/SetupOverviewPage.jsx'
 
 export const coreRoutes = [
   { path: CORE_PATHS.setup, element: <SetupOverviewPage /> },
+  { path: CORE_PATHS.organization, element: <OrganizationPage /> },
   { path: CORE_PATHS.departments, element: <DepartmentsPage /> },
   { path: CORE_PATHS.designations, element: <DesignationsPage /> },
   {

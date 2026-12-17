@@ -1,6 +1,7 @@
 /**
  * Purpose: Semantic, horizontally scrollable table (V4.1 .tablebox) driven by column definitions.
  * Renders a caption for screen readers and a full-width message row when there are no rows.
+ * `relative` keeps the visually hidden text inside the scroll area, so it cannot widen the page.
  */
 import { cx } from '../../utils/cx.js'
 
@@ -11,7 +12,7 @@ import { cx } from '../../utils/cx.js'
  */
 export function DataTable({ caption, columns, rows, getRowKey, empty, busy = false }) {
   return (
-    <div className="overflow-auto rounded-[7px] border border-line bg-surface" aria-busy={busy || undefined}>
+    <div className="relative overflow-auto rounded-[7px] border border-line bg-surface" aria-busy={busy || undefined}>
       <table className="w-full border-collapse text-left text-[13px]">
         <caption className="sr-only">{caption}</caption>
         <thead>

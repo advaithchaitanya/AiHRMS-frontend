@@ -1,6 +1,6 @@
 /**
  * Purpose: Add/edit designation drawer: name, description and an optional associated department.
- * Keeps the draft and shows server field errors when saving fails.
+ * Editing sends only what changed. Keeps the draft and shows server field errors when saving fails.
  */
 import { useState } from 'react'
 import { isUnavailable } from '../../../shared/api/apiError.js'
@@ -10,14 +10,18 @@ import { Drawer } from '../../../shared/ui/overlays/Drawer.jsx'
 import { Input } from '../../../shared/ui/inputs/Input.jsx'
 import { Select } from '../../../shared/ui/inputs/Select.jsx'
 import { Textarea } from '../../../shared/ui/inputs/Textarea.jsx'
+import { SaveError } from '../components/SaveError.jsx'
 import { createDesignation, DESIGNATION_LIMITS, updateDesignation } from './designations.api.js'
 
 function initialValues(designation) {
   return { name: designation?.name ?? '', description: designation?.description ?? '', departmentId: designation?.department?.id ?? '' }
 }
 
-/** @param {{ designation: object|null, onClose: () => void, onSaved: (designation: object, editing: boolean) => void }} props */
-export function DesignationForm({ designation, onClose, onSaved }) {
+/** What is sent: text trimmed, empty = null. */
+const toRequest = (values) => ({ name: values.name.trim(), description: values.description.trim() || null, departmentId: values.departmentId || null })
+
+/** @param {{ designation: object|null, onClose: () => void, onReload: () => void, onSaved: (designation: object, editing: boolean) => void }} props */
+export function DesignationForm({ designation, onClose, onReload, onSaved }) {
   const editing = Boolean(designation)
   const [initial] = useState(() => initialValues(designation))
   const [values, setValues] = useState(initial)
@@ -41,23 +45,28 @@ export function DesignationForm({ designation, onClose, onSaved }) {
   async function handleSubmit(event) {
     event.preventDefault()
     if (submitting) return
-    const name = values.name.trim()
+    const request = toRequest(values)
     const nextErrors = {}
-    if (!name) nextErrors.name = 'Enter a designation name.'
-    else if (name.length > DESIGNATION_LIMITS.name) nextErrors.name = `Use at most ${DESIGNATION_LIMITS.name} characters.`
+    if (!request.name) nextErrors.name = 'Enter a designation name.'
     setErrors(nextErrors)
     setFormError(null)
     if (Object.keys(nextErrors).length) return
 
+    const before = toRequest(initial)
+    const changes = Object.fromEntries(Object.entries(request).filter(([key, value]) => !editing || value !== before[key]))
+    if (Object.keys(changes).length === 0) {
+      onClose() // nothing to save
+      return
+    }
+
     setSubmitting(true)
-    const payload = { name, description: values.description.trim() || null, departmentId: values.departmentId || null }
     try {
-      const saved = editing ? await updateDesignation(designation.id, payload) : await createDesignation(payload)
+      const saved = editing ? await updateDesignation(designation.id, changes) : await createDesignation(changes)
       onSaved(saved, editing)
     } catch (error) {
       const fields = error?.fieldErrors ?? {}
       setErrors({ name: fields.name, description: fields.description, departmentId: fields.department_id })
-      setFormError(error?.message || "The designation couldn't be saved. Try again.")
+      setFormError(error)
       setSubmitting(false)
     }
   }
@@ -71,15 +80,15 @@ export function DesignationForm({ designation, onClose, onSaved }) {
       onSubmit={handleSubmit}
       submitting={submitting}
       dirty={dirty}
-      error={formError}
+      error={formError && <SaveError error={formError} onReload={onReload} />}
     >
       <Input label="Designation name" required value={values.name} onChange={set('name')} maxLength={DESIGNATION_LIMITS.name} placeholder="e.g. Software Engineer" error={errors.name} data-autofocus />
-      <Textarea label="Description" value={values.description} onChange={set('description')} placeholder="Enter description" error={errors.description} />
+      <Textarea label="Description" value={values.description} onChange={set('description')} maxLength={DESIGNATION_LIMITS.description} placeholder="Enter description" error={errors.description} />
       <Select
         label="Department (optional)"
         value={values.departmentId}
         onChange={set('departmentId')}
-        emptyLabel="None — Unassigned"
+        emptyLabel="Any department"
         options={departmentOptions}
         disabled={Boolean(lookup.error) && !designation?.department}
         help={departmentHelp}

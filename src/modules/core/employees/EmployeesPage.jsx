@@ -5,7 +5,7 @@
  * tenant has completed setup). Cells stay on one line and the table scrolls sideways, as in V4.1.
  * Shows genuine loading, empty, error and not-connected states.
  */
-import { ChevronLeft, ChevronRight, Columns3, Plus, Users } from 'lucide-react'
+import { Columns3, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { APP_PATHS } from '../../../app/config/appPaths.js'
@@ -13,7 +13,6 @@ import { useSession } from '../../../auth/useSession.js'
 import { useDebounce } from '../../../shared/hooks/useDebounce.js'
 import { useApiQuery } from '../../../shared/hooks/useApiQuery.js'
 import { Button } from '../../../shared/ui/buttons/Button.jsx'
-import { IconButton } from '../../../shared/ui/buttons/IconButton.jsx'
 import { Avatar } from '../../../shared/ui/data-display/Avatar.jsx'
 import { DataTable } from '../../../shared/ui/data-display/DataTable.jsx'
 import { EmptyState } from '../../../shared/ui/feedback/EmptyState.jsx'
@@ -22,6 +21,7 @@ import { LoadingSpinner } from '../../../shared/ui/feedback/LoadingSpinner.jsx'
 import { useToast } from '../../../shared/ui/feedback/ToastProvider.jsx'
 import { SearchInput } from '../../../shared/ui/inputs/SearchInput.jsx'
 import { PageHeader } from '../../../shared/ui/layout/PageHeader.jsx'
+import { Pagination } from '../../../shared/ui/navigation/Pagination.jsx'
 import { formatPersonName, getInitials } from '../../../shared/utils/getInitials.js'
 import { employeeProfilePath } from '../paths.js'
 import { getSetupStatus } from '../setup/setup.api.js'
@@ -108,15 +108,7 @@ export function EmployeesPage() {
             )
           }
         />
-        {pageCount > 1 && (
-          <nav aria-label="Pagination" className="flex items-center justify-end gap-2 py-[13px] text-xs text-ink-2">
-            <IconButton icon={ChevronLeft} label="Previous page" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} />
-            <span>
-              Page {page} of {pageCount}
-            </span>
-            <IconButton icon={ChevronRight} label="Next page" disabled={page >= pageCount} onClick={() => setPage((p) => p + 1)} />
-          </nav>
-        )}
+        <Pagination page={page} pageCount={pageCount} onPage={setPage} />
       </>
     )
 

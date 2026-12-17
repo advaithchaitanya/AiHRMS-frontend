@@ -6,6 +6,8 @@ import { cx } from '../../utils/cx.js'
 const TONES = {
   neutral: 'bg-surface-2 text-ink-body',
   primary: 'bg-selected text-primary-hover',
+  success: 'bg-success-soft text-success-strong',
+  warning: 'bg-warning-soft text-warning-strong',
 }
 
 export function Tag({ tone = 'neutral', className, children }) {
