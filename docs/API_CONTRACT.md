@@ -447,7 +447,7 @@ Read-only access for AI clients, on the backend's `/mcp` address only. General A
 Read only, `{ data }`.
 
 - `GET /audit-logs?action=&entityType=&channel=UI|MCP&actorId=&from=&to=&page=&pageSize=` → `[{ id, action, entityType, entityId, actorType, actor: { id, code, name } | null, channel, token: { id, name } | null, description, createdAt }]` and `meta`, newest first. `from` is included and `to` is not; both need a time zone. The UI sends the local midnights around the chosen days.
-- `GET /audit-logs/:id?page=&pageSize=` → the same plus `oldValues`, `newValues`, `valuesPage`, `ipAddress`, `userAgent`. For CLEAR, `oldValues.values` is one page of `{ rowId, value }` and `valuesPage` is `{ page, pageSize, total }`; otherwise `valuesPage` is null.
+- `GET /audit-logs/:id?page=&pageSize=` → the same plus `oldValues`, `newValues`, `names`, `valuesPage`, `ipAddress`, `userAgent`. `names` says what the ids and internal keys in the values stand for (`{ records: { <id>: { name, code? } }, fields: { <slot>: label }, category, options: [{ key, label }] }`); the UI shows those instead. For CLEAR, `oldValues.values` is one page of `{ rowId, value }` and `valuesPage` is `{ page, pageSize, total }`; otherwise `valuesPage` is null.
 - Personal values aren't recorded, except the copy kept when a field is cleared. File names never are: a file is `{ id, type, size }`, and the UI shows type and size only.
 
 ## 13. Not yet specified (frontend screens deferred)
