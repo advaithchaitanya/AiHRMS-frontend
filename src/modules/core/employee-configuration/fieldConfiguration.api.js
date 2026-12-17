@@ -237,12 +237,17 @@ export async function restoreField(categoryId, fieldKey) {
 
 /**
  * GET {base}/:field/clear-preview?page=&pageSize= → the values a clear would remove:
- * { items: [{ id, code, name, value }], total, pageSize }. 409 NOT_ARCHIVED; 404 once it is cleared.
+ * { items: [{ id, code, name, value, valueEmployee }], total, pageSize }. valueEmployee: { code, name } of the
+ * employee an employee reference points at, otherwise null. 409 NOT_ARCHIVED; 404 once it is cleared.
  */
 export async function previewFieldClear(categoryId, fieldKey, { page = 1, pageSize = 10 } = {}, signal) {
   if (!FIELD_EDITING_AVAILABLE) return endpointUnavailable('Clearing fields')
   const { data, meta } = await http.get(`${fieldAt(categoryId, fieldKey, '/clear-preview')}${toQueryString({ page, pageSize })}`, { signal })
-  return { items: data.items.map((item) => ({ id: item.recordId ?? item.employeeId, code: item.employeeCode, name: item.name, value: item.value })), total: meta.total, pageSize }
+  return {
+    items: data.items.map((item) => ({ id: item.recordId ?? item.employeeId, code: item.employeeCode, name: item.name, value: item.value, valueEmployee: item.valueEmployee ?? null })),
+    total: meta.total,
+    pageSize,
+  }
 }
 
 /**

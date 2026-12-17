@@ -1,18 +1,23 @@
 /**
- * Purpose: Organization details page: the company's name, code, status and creation date, read-only
- * until the backend can save changes. Shows genuine loading, error and not-connected states.
+ * Purpose: Organization details page: the company's name, code, status and creation date. The name can be
+ * edited; the new one also appears in the header. Shows genuine loading, error and not-connected states.
  */
+import { Pencil } from 'lucide-react'
+import { useState } from 'react'
 import { APP_PATHS } from '../../../app/config/appPaths.js'
 import { useSession } from '../../../auth/useSession.js'
 import { useApiQuery } from '../../../shared/hooks/useApiQuery.js'
+import { Button } from '../../../shared/ui/buttons/Button.jsx'
 import { Tag } from '../../../shared/ui/data-display/Tag.jsx'
 import { ErrorState } from '../../../shared/ui/feedback/ErrorState.jsx'
 import { LoadingSpinner } from '../../../shared/ui/feedback/LoadingSpinner.jsx'
+import { useToast } from '../../../shared/ui/feedback/ToastProvider.jsx'
 import { Card } from '../../../shared/ui/layout/Card.jsx'
 import { PageHeader } from '../../../shared/ui/layout/PageHeader.jsx'
 import { BackButton } from '../../../shared/ui/navigation/BackButton.jsx'
 import { formatDate } from '../../../shared/utils/formatDate.js'
 import { CORE_PATHS } from '../paths.js'
+import { EditOrganizationDrawer } from './EditOrganizationDrawer.jsx'
 import { getOrganization } from './organization.api.js'
 
 function Detail({ label, children }) {
@@ -25,8 +30,17 @@ function Detail({ label, children }) {
 }
 
 export function OrganizationPage() {
-  const { tenant } = useSession()
+  const { tenant, refresh } = useSession()
+  const toast = useToast()
+  const [editing, setEditing] = useState(false)
   const query = useApiQuery((signal) => getOrganization(signal), ['organization', tenant?.id])
+
+  function finishEditing(message) {
+    setEditing(false)
+    query.reload()
+    refresh() // the name in the header and on Home
+    if (message) toast.show(message)
+  }
 
   let body
   if (query.error) body = <ErrorState error={query.error} onRetry={query.reload} />
@@ -51,9 +65,15 @@ export function OrganizationPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Home', to: APP_PATHS.home }, { label: 'Setup', to: CORE_PATHS.setup }, { label: 'Organization details' }]}
         title="Organization details"
-        description="Your company's details. They can't be edited here yet."
+        description="Your company's details. Only the name can be changed."
+        actions={
+          <Button icon={Pencil} onClick={() => setEditing(true)} disabled={!query.data || query.loading}>
+            Edit name
+          </Button>
+        }
       />
       {body}
+      {editing && <EditOrganizationDrawer organization={query.data} onClose={() => setEditing(false)} onReload={() => finishEditing()} onSaved={() => finishEditing('Organization name saved.')} />}
     </>
   )
 }
