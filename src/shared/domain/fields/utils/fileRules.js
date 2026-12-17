@@ -10,12 +10,13 @@ export const REQUEST_MAX_FILES = 10
 const FIELD_MAX_FILES = 10
 
 const EXTENSIONS = { PDF: ['.pdf'], JPEG: ['.jpg', '.jpeg'], PNG: ['.png'] }
-const PHOTO_LIMITS = { mode: 'SINGLE', allowedTypes: ['JPEG', 'PNG'], maxFileSizeBytes: 5 * MB, maxTotalSizeBytes: 5 * MB }
+/** The limits of the photo, the company logo and the banner. */
+export const IMAGE_LIMITS = { mode: 'SINGLE', allowedTypes: ['JPEG', 'PNG'], maxFileSizeBytes: 5 * MB, maxTotalSizeBytes: 5 * MB }
 
 /** The photo is the only standard file field, and the configuration has no settings for it. */
 export const isPhoto = (field) => field.kind === 'standard' && field.type === 'FILE_UPLOAD'
 
-export const fileLimits = (field) => field.fileUploadConfig ?? PHOTO_LIMITS
+export const fileLimits = (field) => field.fileUploadConfig ?? IMAGE_LIMITS
 
 /** The `accept` of a file input. */
 export const acceptOf = (types) => types.flatMap((type) => EXTENSIONS[type] ?? []).join(',')

@@ -4,7 +4,7 @@
 
 The tenant-administrator portal (V4.1 design) for HRMS. It is built with React 19, Vite 8, React Router 8 and Tailwind CSS v4, in JavaScript only.
 
-> **Status:** the portal is connected to `nxt_hrms_backend`. Only branding and renaming standard fields are still switched off, because the backend doesn't support them yet; those actions are disabled with a visible reason. The portal never shows invented data or fake success.
+> **Status:** the portal is connected to `nxt_hrms_backend`. Only renaming standard fields is still switched off, because the backend doesn't support it yet; that action is disabled with a visible reason. The portal never shows invented data or fake success.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ No lint or test scripts exist yet.
 - **Sign-in:** work email and password, with validation and no double submit. A route guard limits the portal to tenant administrators.
 - **Session:** when it ends, the portal goes to sign-in and returns to the same page afterwards. The password can be changed from the header, and a temporary password must be replaced before anything else.
 - **App shell:** a collapsible primary sidebar, a Setup sidebar, the header and the account menu.
-- **Home:** company card, greeting and quick access.
+- **Home:** company card with the logo and banner, greeting and quick access. **Edit branding** adds, replaces and removes the two images (JPEG or PNG, 5 MB) with a preview. Replacing or removing one is permanent, and the form says so.
 - **Setup:**
   - the overview
   - organization details, read-only
@@ -68,14 +68,11 @@ No lint or test scripts exist yet.
 - export
 - directory filters and columns
 - saving standard field labels: the form works, but Save stays disabled until the backend supports it (API contract §6.1)
-- the branding editor
 - tests and linting
 
 ## Backend dependencies
 
-[`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) lists every endpoint with its request and response shapes, and the `*_AVAILABLE` flag that turns each feature on. `nxt_hrms_backend` (migration 0005) serves all of them except branding, and every flag except `BRANDING_AVAILABLE` is on.
-
-Still needed: the branding screens (`BRANDING_AVAILABLE` is false until they are built).
+[`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) lists every endpoint with its request and response shapes, and the `*_AVAILABLE` flag that turns each feature on. `nxt_hrms_backend` (migration 0008) serves all of them except renaming standard fields, the one flag that is off.
 
 To run against a local backend, start it on port 3000 (the Vite proxy forwards `/api` there) and add `http://localhost:5173` to its `CORS_ALLOWED_ORIGINS`.
 

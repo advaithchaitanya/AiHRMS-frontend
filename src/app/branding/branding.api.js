@@ -1,19 +1,27 @@
 /**
- * Purpose: Adapter for tenant branding (docs/API_CONTRACT.md §8): reading the logo and banner and,
- * later, replacing or removing them.
+ * Purpose: Adapter for the company's logo and banner (docs/API_CONTRACT.md §8): reading, replacing and
+ * removing them. The backend keeps the images; nothing is saved in the browser.
  *
- * BACKEND STATUS: no branding endpoint or storage exists, and persisting branding needs a schema
- * addition that is not approved yet. BRANDING_AVAILABLE stays false, so Home shows the neutral
- * placeholder and the Edit branding action stays disabled. No image is ever saved locally.
+ * BACKEND STATUS: served by nxt_hrms_backend (GET and PATCH /tenant/branding), so BRANDING_AVAILABLE is true.
  */
 import { endpointUnavailable } from '../../shared/api/apiError.js'
 import { http } from '../../shared/api/httpClient.js'
 
-export const BRANDING_AVAILABLE = false
+export const BRANDING_AVAILABLE = true
 
-/** GET /tenant/branding → { logo_url: string|null, banner_url: string|null } */
+/** @returns {Promise<{ logoUrl: string|null, bannerUrl: string|null, revision: string }>} */
 export async function getBranding(signal) {
   if (!BRANDING_AVAILABLE) return endpointUnavailable('Company branding')
   const data = await http.get('/tenant/branding', { signal })
-  return { logoUrl: data?.logo_url ?? null, bannerUrl: data?.banner_url ?? null }
+  return { logoUrl: data.logo_url, bannerUrl: data.banner_url, revision: data.revision }
+}
+
+/**
+ * @param {string} revision  from the branding as it was read; 409 when it changed since
+ * @param {{ logo?: File|null, banner?: File|null }} changes  null removes; one left out stays. The old image
+ *   is deleted for good.
+ */
+export async function saveBranding(revision, changes) {
+  if (!BRANDING_AVAILABLE) return endpointUnavailable('Saving the company branding')
+  await http.patch('/tenant/branding', { revision, ...changes })
 }

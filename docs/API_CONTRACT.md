@@ -2,7 +2,7 @@
 
 Purpose: this document lists every endpoint the V4.1 admin portal calls, with the request and response shapes the frontend adapters already implement. The backend team can build against it, and the frontend can switch each feature on by flipping one flag.
 
-**Status (2026-12-16, updated):** `nxt_hrms_backend` now serves the endpoints below, and every frontend flag is `true` except `BRANDING_AVAILABLE` (§8) and `STANDARD_LABEL_EDITING_AVAILABLE` (§6.1). A flag that is `false` rejects with `ENDPOINT_UNAVAILABLE` without sending a request, and the UI shows "Not connected yet" or a disabled action with its reason. Nothing is faked.
+**Status (2026-12-16, updated):** `nxt_hrms_backend` now serves the endpoints below, and every frontend flag is `true` except `STANDARD_LABEL_EDITING_AVAILABLE` (§6.1). A flag that is `false` rejects with `ENDPOINT_UNAVAILABLE` without sending a request, and the UI shows "Not connected yet" or a disabled action with its reason. Nothing is faked.
 
 | Frontend flag | File | Section |
 |---|---|---|
@@ -77,7 +77,7 @@ Session body:
 
 1. **Sign-in** uses the work email, which is unique across all companies.
 2. **Designation and department:** `designation.department_id` is optional; null fits any department.
-3. **Setup progress** is stored per company (§7). **Branding** waits on the backend (§8).
+3. **Setup progress** is stored per company (§7).
 4. **Decimal fields** aren't offered: the configuration endpoint leaves them out.
 
 ## 3. Department head nullability
@@ -264,15 +264,19 @@ These use the backend's general API, not `/core`: camelCase bodies, responses wr
 - State is per tenant, not per administrator.
 - Setup stays accessible after completion.
 
-## 8. Branding (deferred, needs a schema addition and file storage)
+## 8. Branding
 
-- `GET /tenant/branding` returns `{ logo_url, banner_url }`, each a short-lived URL or null.
-- Upload, replace and remove use `PATCH /tenant/branding` (multipart). The server validates the image:
-  - type: PNG, JPEG or WebP
-  - maximum size: 5 MB
-  - recommended dimensions (guidance only): logo 512×512, banner 1600×400
+| Action | Method and path | Request | Success |
+|---|---|---|---|
+| Read | `GET /tenant/branding` | | `{ logo_url, banner_url, revision }`; a URL is null when there is no image |
+| Upload, replace, remove | `PATCH /tenant/branding` | `{ revision, logo?, banner? }`: a file (`multipart/form-data`, §10.3) or `null` to remove it | the same as Read |
+| View | `GET /tenant/branding/logo`, `/banner` | the addresses above | the image; none → 404, storage unreachable → 503 |
 
-Until this exists, Home shows a neutral banner and a building icon, and **Edit branding** is disabled with the reason.
+- Only what is sent changes. Both images are saved together or not at all. **The replaced or removed image is deleted for good.**
+- JPEG or PNG, up to 5 MB each; otherwise 400 under `logo` or `banner` in `details.fields`.
+- **409:** the branding or the organization's other details changed since (they share one `revision`). **503:** storage unreachable or busy. Neither saves anything, and the chosen images stay in the form.
+- Recommended sizes (guidance only): logo 512×512, banner 1600×400.
+- The UI shows them on Home, where **Edit branding** opens the editor. Without an image, or when one can't be shown, Home has a neutral banner and a building icon.
 
 ## 9. Employee directory
 
