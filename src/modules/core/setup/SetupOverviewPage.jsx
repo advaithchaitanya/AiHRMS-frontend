@@ -29,7 +29,7 @@ const TASKS = [
 function SetupProgress({ query }) {
   if (query.loading && !query.data) return <LoadingSpinner label="Loading setup progress…" className="py-4" />
   if (query.error && isUnavailable(query.error)) {
-    return <p className="mt-2 text-xs text-ink-2">Progress isn't tracked yet: the backend doesn't store setup progress. Every task below can still be opened.</p>
+    return <p className="mt-2 text-xs text-ink-2">Progress isn't tracked yet. Every task below can still be opened.</p>
   }
   if (query.error) return <ErrorState error={query.error} onRetry={query.reload} className="py-4" />
 
@@ -63,7 +63,7 @@ export function SetupOverviewPage() {
   const firstOpen = status ? TASKS.find((task) => !status.reviewedAt[task.key])?.key : undefined
 
   let finishReason = null
-  if (!status) finishReason = isUnavailable(query.error) ? "Finishing setup isn't available yet: the backend doesn't store setup completion." : 'Setup progress is still loading.'
+  if (!status) finishReason = isUnavailable(query.error) ? "Finishing setup isn't available yet." : 'Setup progress is still loading.'
   else if (completed) finishReason = 'All configurations reviewed.'
   else if (status.reviewedCount < TASKS.length) finishReason = `Review all ${TASKS.length} configurations to finish.`
 

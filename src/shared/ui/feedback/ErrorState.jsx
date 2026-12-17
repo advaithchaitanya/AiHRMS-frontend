@@ -1,6 +1,6 @@
 /**
  * Purpose: Explains why data could not be shown. Distinguishes an endpoint the backend does not
- * provide yet (no retry, points to the API contract) from network, permission, missing and server
+ * provide yet (no retry) from network, permission, missing and server
  * errors (with retry).
  */
 import { CircleAlert, PlugZap } from 'lucide-react'
@@ -25,7 +25,7 @@ export function ErrorState({ error, onRetry, className }) {
         </span>
         <h2 className="text-[15px] font-semibold text-ink">Not connected yet</h2>
         <p className="max-w-md text-[13px] text-ink-2">{error.message}</p>
-        <p className="max-w-md text-xs text-ink-2">Nothing is shown until real data is available. The required endpoint is described in docs/API_CONTRACT.md.</p>
+        <p className="max-w-md text-xs text-ink-2">Nothing is shown until real data is available.</p>
       </div>
     )
   }

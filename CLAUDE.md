@@ -58,6 +58,9 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
 - **Edits** send only what changed. A 409 without a field keeps the form and offers to reload (`isStale`, `SaveError`).
 - **Archiving** always asks the server first (`?preview=true`) what it affects: `ArchiveDrawer` when dependants must be moved, `ArchiveDialog` when nothing has to be.
 - **The temporary password** of a reset lives only in the state of `ResetPasswordDialog`. Never store, log or put it in a toast or URL.
+- **Wording:** "office email"; "Not assigned" for a missing department, designation, manager, head or parent and "Not provided" for any other missing detail; a button says the same as its form's title ("Add …"); no technical words such as "backend" on screen.
+- **Dates** go through `formatDate` / `formatDateTime` (DD-MMM-YYYY).
+- **Server messages:** `ApiError` ends them with a full stop. Use `saveMessage` (or `SaveError`) at the bottom of a form, and `LoadFailed` under a drop-down whose list didn't load.
 - **Clearing a field** is permanent. Keep the value list and the typed confirmation in `ClearFieldDrawer`; never call `clearField` from anywhere else.
 - **Dependency direction:**
   - `app` → `modules/core` → `shared`. `shared/ui` never imports `shared/domain`, and `shared` never imports `modules`.
@@ -69,7 +72,7 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
 
 ## What exists vs. what is deferred
 - **Built:**
-  - Login: work email + password, validation, no double submit. Session expiry, change password and forced change of a temporary password.
+  - Login: office email + password, validation, no double submit. Session expiry, change password and forced change of a temporary password.
   - Protected shell: collapsible primary sidebar; Setup sidebar shown only under `/setup`, which becomes a select on small screens.
   - Home: company card, greeting, quick access. Branding (`src/app/branding/`): `BrandImages` shows the logo and banner or their placeholders, `EditBrandingDrawer` changes them.
   - Setup overview, organization details (the name can be edited), departments and designations (search, pages, add/edit drawers with dirty-close confirmation, archive with reassignment, restore, archived view; departments also have a tree and an employee picker for the head), and the employee directory (search, filters in `directory/`, sorting, status, pagination).

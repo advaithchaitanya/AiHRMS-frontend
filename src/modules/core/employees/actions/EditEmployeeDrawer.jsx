@@ -1,7 +1,7 @@
 /**
  * Purpose: Edit employee drawer: every configured field, grouped as on the profile. Sends only what
  * changed, new files included. If the employee or a field changed meanwhile nothing is saved, and the draft stays
- * until the administrator chooses to reload. The code and work email are sign-in names and stay fixed.
+ * until the administrator chooses to reload. The code and office email are sign-in names and stay fixed.
  */
 import { useState } from 'react'
 import { FieldInput } from '../../../../shared/domain/fields/components/FieldInput.jsx'

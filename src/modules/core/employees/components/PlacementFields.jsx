@@ -8,11 +8,12 @@ import { isUnavailable } from '../../../../shared/api/apiError.js'
 import { isDesignationCompatible, lookupDepartments, lookupDesignations } from '../../../../shared/domain/organization/organizationLookup.api.js'
 import { useApiQuery } from '../../../../shared/hooks/useApiQuery.js'
 import { Select } from '../../../../shared/ui/inputs/Select.jsx'
+import { LoadFailed } from '../../components/LoadFailed.jsx'
 
 function lookupHelp(query, noun) {
   if (query.loading) return `Loading ${noun}s…`
   if (isUnavailable(query.error)) return `The ${noun} list isn't available yet.`
-  if (query.error) return `The ${noun} list couldn't be loaded.`
+  if (query.error) return <LoadFailed what={`The ${noun}s`} onRetry={query.reload} />
   if (query.data?.length === 0) return `No ${noun}s exist yet. Add them in Setup first.`
   return undefined
 }

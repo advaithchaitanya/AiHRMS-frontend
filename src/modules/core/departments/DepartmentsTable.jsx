@@ -12,7 +12,7 @@ import { formatPersonName } from '../../../shared/utils/getInitials.js'
 import { actionsColumn, archivedColumn, nameColumn } from '../components/recordColumns.jsx'
 import { listArchivedDepartments, listDepartments } from './departments.api.js'
 
-const parentColumn = { key: 'parent', header: 'Parent department', render: (row) => row.parent?.name ?? '—' }
+const parentColumn = { key: 'parent', header: 'Parent department', render: (row) => row.parent?.name ?? <span className="text-ink-2">Not assigned</span> }
 const headColumn = { key: 'head', header: 'Department head', render: (row) => (row.head ? formatPersonName(row.head) : <span className="text-ink-2">Not assigned</span>) }
 const noMatch = <EmptyState title="No matching departments" description="Try a different name or description." />
 

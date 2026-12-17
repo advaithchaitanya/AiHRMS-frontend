@@ -10,6 +10,7 @@ import { Drawer } from '../../../shared/ui/overlays/Drawer.jsx'
 import { Input } from '../../../shared/ui/inputs/Input.jsx'
 import { Select } from '../../../shared/ui/inputs/Select.jsx'
 import { Textarea } from '../../../shared/ui/inputs/Textarea.jsx'
+import { LoadFailed } from '../components/LoadFailed.jsx'
 import { SaveError } from '../components/SaveError.jsx'
 import { createDesignation, DESIGNATION_LIMITS, updateDesignation } from './designations.api.js'
 
@@ -38,7 +39,7 @@ export function DesignationForm({ designation, onClose, onReload, onSaved }) {
 
   let departmentHelp = 'Optional. A designation can be used across departments.'
   if (lookup.loading) departmentHelp = 'Loading departments…'
-  else if (lookup.error) departmentHelp = isUnavailable(lookup.error) ? "The department list isn't available yet, so a department can't be chosen." : "Departments couldn't be loaded."
+  else if (lookup.error) departmentHelp = isUnavailable(lookup.error) ? "The department list isn't available yet, so a department can't be chosen." : <LoadFailed what="The departments" onRetry={lookup.reload} />
 
   const set = (field) => (event) => setValues((current) => ({ ...current, [field]: event.target.value }))
 
@@ -75,7 +76,7 @@ export function DesignationForm({ designation, onClose, onReload, onSaved }) {
     <Drawer
       title={editing ? 'Edit designation' : 'Add designation'}
       description="Configure a job title for your organization."
-      submitLabel={editing ? 'Save changes' : 'Create designation'}
+      submitLabel={editing ? 'Save changes' : 'Add designation'}
       onClose={onClose}
       onSubmit={handleSubmit}
       submitting={submitting}

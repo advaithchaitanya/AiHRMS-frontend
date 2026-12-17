@@ -13,6 +13,7 @@ import { Drawer } from '../../../shared/ui/overlays/Drawer.jsx'
 import { Input } from '../../../shared/ui/inputs/Input.jsx'
 import { Select } from '../../../shared/ui/inputs/Select.jsx'
 import { Textarea } from '../../../shared/ui/inputs/Textarea.jsx'
+import { LoadFailed } from '../components/LoadFailed.jsx'
 import { SaveError } from '../components/SaveError.jsx'
 import { createDepartment, DEPARTMENT_LIMITS, updateDepartment } from './departments.api.js'
 
@@ -44,7 +45,7 @@ export function DepartmentForm({ department, onClose, onReload, onSaved }) {
 
   let parentHelp
   if (lookup.loading) parentHelp = 'Loading departments…'
-  else if (lookup.error) parentHelp = isUnavailable(lookup.error) ? "The department list isn't available yet, so a parent can't be chosen." : "Departments couldn't be loaded."
+  else if (lookup.error) parentHelp = isUnavailable(lookup.error) ? "The department list isn't available yet, so a parent can't be chosen." : <LoadFailed what="The departments" onRetry={lookup.reload} />
 
   const set = (field) => (event) => setValues((current) => ({ ...current, [field]: event.target.value }))
 
@@ -81,7 +82,7 @@ export function DepartmentForm({ department, onClose, onReload, onSaved }) {
     <Drawer
       title={editing ? 'Edit department' : 'Add department'}
       description="Configure a department in your organization."
-      submitLabel={editing ? 'Save changes' : 'Create department'}
+      submitLabel={editing ? 'Save changes' : 'Add department'}
       onClose={onClose}
       onSubmit={handleSubmit}
       submitting={submitting}

@@ -18,7 +18,7 @@ import { StandardFieldDrawer } from '../components/StandardFieldDrawer.jsx'
 import { useConfigurationQuery } from '../EmployeeConfigurationPage.jsx'
 import { FIELD_EDITING_AVAILABLE, STANDARD_LABEL_EDITING_AVAILABLE } from '../fieldConfiguration.api.js'
 
-const EDITING_REASON = "Field editing isn't available yet: the backend has no field-configuration endpoints."
+const EDITING_REASON = "Field editing isn't available yet."
 
 export function EmployeeFieldsPage() {
   const query = useConfigurationQuery()

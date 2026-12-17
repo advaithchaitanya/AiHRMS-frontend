@@ -75,7 +75,7 @@ Session body:
 
 ## 2. Differences settled with the backend
 
-1. **Sign-in** uses the work email, which is unique across all companies.
+1. **Sign-in** uses the office email, which is unique across all companies.
 2. **Designation and department:** `designation.department_id` is optional; null fits any department.
 3. **Setup progress** is stored per company (§7).
 4. **Decimal fields** aren't offered: the configuration endpoint leaves them out.

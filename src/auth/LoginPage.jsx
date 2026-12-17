@@ -1,5 +1,5 @@
 /**
- * Purpose: Tenant administrator sign-in (V4.1 login card): work email and password with a
+ * Purpose: Tenant administrator sign-in (V4.1 login card): office email and password with a
  * show/hide toggle, client-side format checks, a pending state that blocks repeat submits, and
  * clear messages for an ended session, wrong credentials, rate limits, connection problems and an
  * unavailable login endpoint. No credentials are prefilled, logged or stored.
@@ -24,7 +24,7 @@ const EMAIL_MAX = 254 // employee.office_email is VARCHAR(254)
 function validate({ email, password }) {
   const errors = {}
   const trimmed = email.trim()
-  if (!trimmed) errors.email = 'Enter your work email.'
+  if (!trimmed) errors.email = 'Enter your office email.'
   else if (trimmed.length > EMAIL_MAX || !EMAIL_PATTERN.test(trimmed)) errors.email = 'Enter a valid email address, like name@company.com.'
   if (!password) errors.password = 'Enter your password.'
   return errors
@@ -96,14 +96,14 @@ export function LoginPage() {
       )}
       {!SESSION_AVAILABLE && (
         <p role="note" className="mt-5 rounded-md border border-line bg-canvas p-3 text-xs leading-relaxed text-ink-2">
-          Sign-in isn't connected yet: the backend doesn't provide the login endpoint described in docs/API_CONTRACT.md.
+          Sign-in isn't available yet.
         </p>
       )}
 
       <form onSubmit={handleSubmit} noValidate className="mt-[25px]">
         <Input
           ref={emailRef}
-          label="Work email"
+          label="Office email"
           name="email"
           type="email"
           inputMode="email"

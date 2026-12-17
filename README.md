@@ -38,7 +38,7 @@ No lint or test scripts exist yet.
 
 ## What is implemented
 
-- **Sign-in:** work email and password, with validation and no double submit. A route guard limits the portal to tenant administrators.
+- **Sign-in:** office email and password, with validation and no double submit. A route guard limits the portal to tenant administrators.
 - **Session:** when it ends, the portal goes to sign-in and returns to the same page afterwards. The password can be changed from the header, and a temporary password must be replaced before anything else.
 - **App shell:** a collapsible primary sidebar, a Setup sidebar, the header and the account menu.
 - **Home:** company card with the logo and banner, greeting and quick access. **Edit branding** adds, replaces and removes the two images (JPEG or PNG, 5 MB) with a preview. Replacing or removing one is permanent, and the form says so.
@@ -55,8 +55,8 @@ No lint or test scripts exist yet.
 - **Employees:**
   - the directory: server-side search, sorting by name or code, pagination, and filters by status, department, designation, manager and the company's own drop-down, multi-select and date fields. Going back from a profile keeps the search and filters.
   - **Add employee:** labels come from the tenant's configuration. Department and designation pickers only offer compatible pairs. The initial password is sent once and never stored. The button is enabled only when the backend supports creation and the tenant has completed setup.
-  - **Employee profile** (`/employees/:id`): a Profile view, and a Table view at `?view=table`. Every configured field is shown, with "Not provided" for missing values and empty states for collections.
-  - **Edit:** every field, the photo and files included. The employee code and work email are fixed, because they are used to sign in. If someone else changed the employee meanwhile, nothing is saved and the draft stays.
+  - **Employee profile** (`/employees/:id`): a Profile view, and a Table view at `?view=table`. Every configured field is shown, with "Not provided" for missing values ("Not assigned" for a department, designation or person) and empty states for collections.
+  - **Edit:** every field, the photo and files included. The employee code and office email are fixed, because they are used to sign in. If someone else changed the employee meanwhile, nothing is saved and the draft stays.
   - **Collection records:** adding, editing, archiving and restoring the records of each category, in both views. Archived records have their own list. Nothing is deleted.
   - **Photo and files:** upload, view, download, replace and remove, on employees and on collection records. Types and sizes are checked before sending. Replacing or removing a file is permanent, and the form says so before saving.
   - **Change status** (active, inactive, exited): first shows what stops it, such as people who report to them, and what it ends.

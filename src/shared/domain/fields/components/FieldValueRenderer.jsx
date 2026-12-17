@@ -1,6 +1,6 @@
 /**
- * Purpose: Renders any configured field's value read-only: "Not provided" for missing values, blue
- * tags for multi-select, a reference card for related employees, files to view and download,
+ * Purpose: Renders any configured field's value read-only: "Not provided" for missing values ("Not
+ * assigned" for a department, designation or person), blue tags for multi-select, a reference card for related employees, files to view and download,
  * and a safe fallback for unsupported types. One dispatcher for every type.
  */
 import { Tag } from '../../../ui/data-display/Tag.jsx'
@@ -19,7 +19,7 @@ export function FieldValueRenderer({ field, value, employeeLink, filePath }) {
 
   switch (display.kind) {
     case 'missing':
-      return <span className="font-normal text-ink-2 italic">Not provided</span>
+      return <span className="font-normal text-ink-2 italic">{field.kind === 'relationship' ? 'Not assigned' : 'Not provided'}</span>
     case 'text':
       return (
         <span className="[overflow-wrap:anywhere]">

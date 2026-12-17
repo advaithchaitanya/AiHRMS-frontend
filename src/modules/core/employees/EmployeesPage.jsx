@@ -64,7 +64,7 @@ const SORTS = {
 
 /** Why Add employee is disabled, or null when it can be used. */
 function addBlockedReason(setup) {
-  if (!EMPLOYEE_CREATION_AVAILABLE) return "Adding employees isn't available until the backend provides it."
+  if (!EMPLOYEE_CREATION_AVAILABLE) return "Adding employees isn't available yet."
   if (setup.loading && !setup.data) return 'Checking organization setup…'
   if (setup.error) return "Organization setup couldn't be checked, so employees can't be added right now."
   if (!setup.data?.completed) return 'Finish organization setup before adding employees.'
