@@ -67,6 +67,7 @@ No lint or test scripts exist yet.
 - bulk import
 - export
 - renaming standard fields: the form is built but not offered until the backend supports it (API contract §6.1)
+- phone-width improvements, recorded for the UI rework in [`docs/UI_REWORK.md`](docs/UI_REWORK.md)
 - tests and linting
 
 ## Backend dependencies

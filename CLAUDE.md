@@ -54,6 +54,7 @@ src/modules/core/             paths.js, navigation.js, routes.jsx, setup/, organ
                               employees/ (directory/, creation/, profile/, actions/, records/, components/, utils/)
 src/modules/Onboarding/       intentionally empty
 docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVAILABLE flag
+docs/UI_REWORK.md             requirements that wait for the UI rework
 ```
 - **Edits** send only what changed. A 409 without a field keeps the form and offers to reload (`isStale`, `SaveError`).
 - **Archiving** always asks the server first (`?preview=true`) what it affects: `ArchiveDrawer` when dependants must be moved, `ArchiveDialog` when nothing has to be.
