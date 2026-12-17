@@ -259,7 +259,7 @@ These use the backend's general API, not `/core`: camelCase bodies, responses wr
 | Action | Method and path | Success |
 |---|---|---|
 | Read | `GET /core/setup` | `{ "completed_at": null, "tasks": [{ "key", "reviewed_at": null }] }` |
-| Mark a task reviewed | `PATCH /core/setup/tasks/:task` with body `{ "reviewed": true }` | 200 with the same shape |
+| Mark a task reviewed | `PATCH /core/setup/tasks/:task` with body `{ "reviewed": true }` | 200 with the same shape. A task is reviewed once: a second call keeps the first date and isn't audited, so the UI shows the date instead of the button |
 | Finish | `POST /core/setup/complete` | 200 with the same shape; 409 `CONFLICT` if any task is unreviewed |
 
 - Task keys are `departments`, `designations`, `employee_fields` and `collection_fields`.
