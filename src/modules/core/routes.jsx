@@ -1,8 +1,10 @@
 /**
- * Purpose: Core's route objects (Setup, Organization details, Departments, Designations, Employee configuration, the
- * Employee directory and employee profiles), mounted by the app router inside the protected tenant admin layout.
+ * Purpose: Core's route objects (Setup, Organization details, Departments, Designations, Employee configuration, Audit log,
+ * API tokens, the Employee directory and employee profiles), mounted by the app router inside the protected tenant admin layout.
  */
 import { Navigate } from 'react-router'
+import { ApiTokensPage } from './api-tokens/ApiTokensPage.jsx'
+import { AuditLogPage } from './audit/AuditLogPage.jsx'
 import { CollectionFieldsPage } from './employee-configuration/collection-fields/CollectionFieldsPage.jsx'
 import { EmployeeConfigurationPage } from './employee-configuration/EmployeeConfigurationPage.jsx'
 import { EmployeeFieldsPage } from './employee-configuration/employee-fields/EmployeeFieldsPage.jsx'
@@ -28,6 +30,8 @@ export const coreRoutes = [
       { path: CORE_PATHS.collectionFields, element: <CollectionFieldsPage /> },
     ],
   },
+  { path: CORE_PATHS.auditLog, element: <AuditLogPage /> },
+  { path: CORE_PATHS.apiTokens, element: <ApiTokensPage /> },
   { path: CORE_PATHS.employees, element: <EmployeesPage /> },
   { path: CORE_PATHS.employeeProfile, element: <EmployeeProfilePage /> },
 ]

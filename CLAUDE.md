@@ -48,7 +48,7 @@ src/shared/ui/                generic primitives: buttons, inputs, layout, navig
 src/shared/domain/            shared read contracts: tenant-configuration (api + normalizer),
                               fields/constants/fieldTypes, organization + employee lookups
 src/shared/hooks/             useApiQuery (abortable query), usePagedQuery (lists in pages), useFocusInvalid (first marked field of a form), useDebounce, useLocalStorage, useUnsavedChanges
-src/modules/core/             paths.js, navigation.js, routes.jsx, setup/, organization/, departments/, designations/,
+src/modules/core/             paths.js, navigation.js, routes.jsx, setup/, organization/, departments/, designations/, audit/, api-tokens/,
                               components/ (ArchiveDrawer, ArchiveDialog, RestoreDialog, SaveError, recordColumns),
                               employee-configuration/ (tabs + employee-fields/ + collection-fields/),
                               employees/ (directory, creation/, profile/, actions/, records/, components/, utils/)
@@ -81,6 +81,7 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
   - Field forms: `FieldInput` with `shared/domain/fields/utils/fieldFormValues.js` edits any configured field. `fieldProblems()` checks a form and `changedValues()` gives the `values` and `field_versions` to send.
   - Files: `FileInput` picks them, `fileRules.js` holds the limits, `FieldFiles` views and downloads. Put the `File` itself in the request body: `httpClient` sends any body that holds one as form-data. Leaving a stored file out of a field's list deletes it for good.
   - Collection records (`modules/core/employees/records/`): `CollectionRecords` lists, adds, edits, archives and restores the records of one category, as cards or as a table. Each record has its own `revision`.
+  - Audit log (`modules/core/audit/`, read only) and the administrator's own API tokens (`modules/core/api-tokens/`). Secrets that are shown once (temporary password, new token) go through `SecretDialog` and live in component state only. Never show a file name in the audit log.
   - Every `*_AVAILABLE` flag is true except branding and standard label editing.
 - **Deferred:**
   - Bulk import, export, directory filters and columns.

@@ -50,6 +50,8 @@ No lint or test scripts exist yet.
   - collection fields: adding, renaming, archiving and restoring categories, and the same field actions for each category
   - file upload fields have an upload type, file types and size limits (10 MB per file, 20 MB in total)
   - clearing an archived field is permanent: it lists every value first and needs the field's name typed
+  - **Audit log:** who did what and when, with filters by action, record type, person, channel and days, and the details of each entry. File names are never shown.
+  - **API tokens:** the administrator's own read-only tokens for AI clients: create, list and revoke. A new token is shown once, with a copy button, and never stored.
 - **Employees:**
   - the directory: server-side search, sorting by name or code, status and pagination
   - **Add employee:** labels come from the tenant's configuration. Department and designation pickers only offer compatible pairs. The initial password is sent once and never stored. The button is enabled only when the backend supports creation and the tenant has completed setup.
