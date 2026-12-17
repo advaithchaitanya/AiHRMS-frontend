@@ -55,7 +55,8 @@ export function EmployeeProfilePage() {
 
   const content = { sections, profile: employee, reloading, onReload: reload }
   const name = employee ? formatPersonName(employee) : 'Employee'
-  const failed = profile.error ?? configuration.error
+  // 400: the id in the address can't be anyone's.
+  const failed = profile.error?.status === 400 ? { status: 404 } : (profile.error ?? configuration.error)
 
   let body
   if (failed) body = <ErrorState error={failed} onRetry={profile.error ? profile.reload : configuration.reload} />

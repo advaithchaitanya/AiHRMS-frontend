@@ -12,9 +12,12 @@ export const ERROR_CODES = Object.freeze({
   PASSWORD_CHANGE_REQUIRED: 'PASSWORD_CHANGE_REQUIRED',
 })
 
+/** The backend's messages are written without a full stop; on screen they are sentences. */
+export const sentence = (text) => (typeof text === 'string' && /[^.!?…:]$/.test(text) ? `${text}.` : text)
+
 export class ApiError extends Error {
   constructor({ status, code, message, details, requestId }) {
-    super(message)
+    super(sentence(message))
     this.name = 'ApiError'
     this.status = status
     this.code = code
@@ -30,10 +33,10 @@ export class ApiError extends Error {
   get fieldErrors() {
     if (Array.isArray(this.details)) {
       const fields = {}
-      for (const { path, message } of this.details) if (path && !(path in fields)) fields[path] = message
+      for (const { path, message } of this.details) if (path && !(path in fields)) fields[path] = sentence(message)
       return fields
     }
-    return this.details?.fields && typeof this.details.fields === 'object' ? this.details.fields : {}
+    return Object.fromEntries(Object.entries(this.details?.fields ?? {}).map(([field, message]) => [field, sentence(message)]))
   }
 }
 
@@ -48,10 +51,15 @@ export function endpointUnavailable(capability) {
     new ApiError({
       status: 0,
       code: ERROR_CODES.ENDPOINT_UNAVAILABLE,
-      message: `Not available yet: ${capability.toLowerCase()}. The backend doesn't provide this endpoint.`,
+      message: `Not available yet: ${capability.toLowerCase()}. It will appear here once it is ready.`,
       details: { capability },
     }),
   )
+}
+
+/** The line at the bottom of a form: the server's own text for wrong fields says less than the fields do. */
+export function saveMessage(error) {
+  return error?.status === 400 && Object.keys({ ...error.fieldErrors, ...error.formFieldErrors }).length > 0 ? 'Check the marked fields.' : error?.message
 }
 
 export function isUnavailable(error) {

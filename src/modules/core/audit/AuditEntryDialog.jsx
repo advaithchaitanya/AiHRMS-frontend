@@ -13,6 +13,7 @@ import { Modal } from '../../../shared/ui/overlays/Modal.jsx'
 import { formatDateTime } from '../../../shared/utils/formatDate.js'
 import { ACTIONS, CHANNELS, getAuditLog, RECORD_TYPES } from './audit.api.js'
 import { changeRows, keyLabel, recordName, valueLines } from './auditValues.js'
+import { browserName } from './userAgent.js'
 
 const Lines = ({ lines }) =>
   lines.length === 0 ? (
@@ -77,7 +78,7 @@ export function AuditEntryDialog({ id, title, onClose }) {
           <Detail label="Action">{[ACTIONS[entry.action] ?? entry.action, RECORD_TYPES[entry.entityType]].filter(Boolean).join(' · ')}</Detail>
           <Detail label="Through">{entry.token ? `${CHANNELS.MCP}, with the token "${entry.token.name}"` : (CHANNELS[entry.channel] ?? 'Not recorded')}</Detail>
           <Detail label="IP address">{entry.ipAddress ?? 'Not recorded'}</Detail>
-          <Detail label="Browser or app">{entry.userAgent ?? 'Not recorded'}</Detail>
+          <Detail label="Browser or app">{entry.userAgent ? <span title={entry.userAgent}>{browserName(entry.userAgent)}</span> : 'Not recorded'}</Detail>
           {changedFields?.length > 0 && (
             <div className="sm:col-span-2">
               <Detail label="Changed fields">{changedFields.map((key) => keyLabel(key, entry.names)).join(', ')}</Detail>

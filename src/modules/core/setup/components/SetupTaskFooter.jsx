@@ -9,7 +9,7 @@ import { Link, useNavigate } from 'react-router'
 import { useApiQuery } from '../../../../shared/hooks/useApiQuery.js'
 import { Button } from '../../../../shared/ui/buttons/Button.jsx'
 import { useToast } from '../../../../shared/ui/feedback/ToastProvider.jsx'
-import { formatDayMonthYear } from '../../../../shared/utils/formatDate.js'
+import { formatDate } from '../../../../shared/utils/formatDate.js'
 import { CORE_PATHS } from '../../paths.js'
 import { getSetupStatus, markTaskReviewed, SETUP_AVAILABLE } from '../setup.api.js'
 
@@ -33,7 +33,7 @@ export function SetupTaskFooter({ taskKey, note }) {
     }
   }
 
-  const reason = SETUP_AVAILABLE ? null : "Review progress can't be saved yet: the backend doesn't store setup progress."
+  const reason = SETUP_AVAILABLE ? null : "Review progress can't be saved yet."
   const reviewedAt = status.data?.reviewedAt[taskKey]
 
   let action = null // nothing until it is known
@@ -41,7 +41,7 @@ export function SetupTaskFooter({ taskKey, note }) {
     action = (
       <p className="flex min-h-10 items-center gap-1.5 text-[13px] font-semibold text-success-strong">
         <Check aria-hidden="true" size={16} />
-        Reviewed on {formatDayMonthYear(reviewedAt)}
+        Reviewed on {formatDate(reviewedAt)}
       </p>
     )
   } else if (status.error && !reason) {

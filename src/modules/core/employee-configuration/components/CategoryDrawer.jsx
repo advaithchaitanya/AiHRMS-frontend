@@ -52,7 +52,7 @@ export function CategoryDrawer({ category = null, takenLabels, onClose, onReload
     <Drawer
       title={category ? 'Rename category' : 'Add category'}
       description={category ? 'The new name appears wherever this category is shown. Its records are not changed.' : 'Create a category for repeating employee information, such as education or certifications.'}
-      submitLabel={category ? 'Save changes' : 'Create category'}
+      submitLabel={category ? 'Save changes' : 'Add category'}
       onClose={onClose}
       onSubmit={handleSubmit}
       submitting={submitting}

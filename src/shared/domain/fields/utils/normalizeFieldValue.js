@@ -4,6 +4,7 @@
  * rather than being guessed.
  */
 import { normalizeEmployeeReference } from '../../employee/employeeLookup.api.js'
+import { formatDate, formatDateTime } from '../../../utils/formatDate.js'
 import { DATE_MAX, DATE_MIN } from './fieldFormValues.js'
 
 const isEmpty = (raw) => raw === null || raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0)
@@ -49,12 +50,12 @@ export function normalizeFieldValue(field, raw) {
     case 'DATE': {
       if (isOddDate(String(raw))) return { kind: 'text', text: String(raw), note: ODD_DATE_NOTE }
       const date = parseLocalDate(String(raw))
-      return date ? { kind: 'text', text: date.toLocaleDateString(undefined, { dateStyle: 'medium' }) } : { kind: 'text', text: String(raw), note: 'unrecognized date' }
+      return date ? { kind: 'text', text: formatDate(date) } : { kind: 'text', text: String(raw), note: 'unrecognized date' }
     }
     case 'DATE_TIME': {
       if (isOddDate(String(raw))) return { kind: 'text', text: `${String(raw).slice(0, 16).replace('T', ' ')} UTC`, note: ODD_DATE_NOTE }
       const date = new Date(raw)
-      return Number.isNaN(date.getTime()) ? { kind: 'text', text: String(raw), note: 'unrecognized date and time' } : { kind: 'text', text: date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) }
+      return Number.isNaN(date.getTime()) ? { kind: 'text', text: String(raw), note: 'unrecognized date and time' } : { kind: 'text', text: formatDateTime(date) }
     }
     case 'TIME': {
       const match = /^(\d{2}):(\d{2})/.exec(String(raw))

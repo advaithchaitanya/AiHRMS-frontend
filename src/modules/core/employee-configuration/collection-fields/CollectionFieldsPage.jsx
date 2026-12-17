@@ -21,7 +21,7 @@ import { CustomFieldsSection } from '../components/CustomFieldsSection.jsx'
 import { useConfigurationQuery } from '../EmployeeConfigurationPage.jsx'
 import { FIELD_EDITING_AVAILABLE } from '../fieldConfiguration.api.js'
 
-const EDITING_REASON = "Category and field editing isn't available yet: the backend has no collection-configuration endpoints."
+const EDITING_REASON = "Category and field editing isn't available yet."
 
 const VIEWS = [
   { value: 'active', label: 'Categories', icon: Folders },
@@ -96,7 +96,7 @@ function Categories({ categories, selectedId, onSelect, onAddCategory, onRename,
                   </>
                 )}
               </div>
-              <p className="text-[13px] text-ink-2 [overflow-wrap:anywhere]">Configure the fields included in {selected.label.toLowerCase()} records.</p>
+              <p className="text-[13px] text-ink-2 [overflow-wrap:anywhere]">Configure the fields included in {selected.label} records.</p>
             </div>
           }
           addLabel="Add field"

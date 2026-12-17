@@ -4,6 +4,7 @@
  * in the meantime it checks again and keeps the choices.
  */
 import { useState } from 'react'
+import { saveMessage } from '../../../shared/api/apiError.js'
 import { useApiQuery } from '../../../shared/hooks/useApiQuery.js'
 import { Button } from '../../../shared/ui/buttons/Button.jsx'
 import { ErrorState } from '../../../shared/ui/feedback/ErrorState.jsx'
@@ -53,7 +54,7 @@ export function ArchiveDrawer({ noun, name, note, loadPreview, groups, targets, 
       await onArchive(Object.fromEntries(affected.map((group) => [group.key, choiceOf(group) === DETACH ? null : choiceOf(group)])))
     } catch (error) {
       setErrors(error?.fieldErrors ?? {})
-      setFormError(error?.status === 409 ? `Something changed since you opened this. Check the choices and try again. (${error.message})` : error?.message || `The ${noun} couldn't be archived. Try again.`)
+      setFormError(error?.status === 409 ? `Something changed since you opened this. Check the choices and try again. (${error.message})` : saveMessage(error) || `The ${noun} couldn't be archived. Try again.`)
       if (error?.status === 409 || error?.status === 400) {
         preview.reload()
         targets.reload()

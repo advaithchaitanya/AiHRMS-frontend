@@ -152,7 +152,7 @@ export function FieldEditorDrawer({ field, categoryId, categoryLabel, capacity, 
       <Drawer
         title={editing ? 'Edit field' : scope === 'employee' ? 'Add custom field' : 'Add collection field'}
         description={editing ? `Change how this field appears in ${where}.` : `Define a new field for ${where}.`}
-        submitLabel={editing ? 'Save changes' : 'Create field'}
+        submitLabel={editing ? 'Save changes' : 'Add field'}
         onClose={onClose}
         onSubmit={handleSubmit}
         submitting={submitting}

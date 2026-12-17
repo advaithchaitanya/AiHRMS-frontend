@@ -8,7 +8,7 @@
  * Renaming standard fields is built but switched off, because the backend refuses it (403
  * STANDARD_FIELD_READ_ONLY). While its flag is false, no request is sent (contract §6.1).
  */
-import { ApiError, endpointUnavailable } from '../../../shared/api/apiError.js'
+import { ApiError, endpointUnavailable, sentence } from '../../../shared/api/apiError.js'
 import { http, toQueryString } from '../../../shared/api/httpClient.js'
 import { isSupportedFieldType } from '../../../shared/domain/fields/constants/fieldTypes.js'
 
@@ -102,12 +102,12 @@ function withFormErrors(error, { nameTaken }) {
     for (const item of error.details) {
       const parts = String(item?.path ?? '').split('.')
       if (parts[0] === 'fileUploadConfig') {
-        fields.file = { ...fields.file, [FILE_SETTING_FOR_PATH[parts[1]] ?? 'allowedTypes']: item.message }
+        fields.file = { ...fields.file, [FILE_SETTING_FOR_PATH[parts[1]] ?? 'allowedTypes']: sentence(item.message) }
         continue
       }
       const field = FIELD_FOR_PATH[parts[0]]
       if (!field || fields[field]) continue
-      fields[field] = parts[0] === 'options' && parts[1] !== undefined ? `Option ${Number(parts[1]) + 1}: ${item.message}` : item.message
+      fields[field] = parts[0] === 'options' && parts[1] !== undefined ? `Option ${Number(parts[1]) + 1}: ${sentence(item.message)}` : sentence(item.message)
     }
   }
   if (error?.code === 'NAME_TAKEN') fields.label = nameTaken

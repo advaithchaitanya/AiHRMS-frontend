@@ -111,7 +111,7 @@ export function CollectionRecords({ employeeId, section, layout, reloading, onRe
           section={section}
           records={section.records}
           renderActions={RECORDS_AVAILABLE ? renderActions : undefined}
-          empty={<EmptyState icon={FolderOpen} title="No records yet" description={`No ${section.title.toLowerCase()} records have been added for this employee.`} />}
+          empty={<EmptyState icon={FolderOpen} title="No records yet" description={`No ${section.title} records have been added for this employee.`} />}
         />
       ) : (
         <ArchivedRecords employeeId={employeeId} section={section} layout={layout} version={version} onRestore={(record, number) => open('restore', record, number)} />

@@ -2,6 +2,7 @@
  * Purpose: Creates a read-only API token: a name and when it expires. Hands the token to the caller once.
  */
 import { useState } from 'react'
+import { saveMessage } from '../../../shared/api/apiError.js'
 import { Drawer } from '../../../shared/ui/overlays/Drawer.jsx'
 import { Input } from '../../../shared/ui/inputs/Input.jsx'
 import { Select } from '../../../shared/ui/inputs/Select.jsx'
@@ -40,7 +41,7 @@ export function CreateTokenDrawer({ onClose, onUnsure, onCreated }) {
     }
   }
 
-  let message = formError?.message
+  let message = saveMessage(formError)
   if (formError?.status === 0) message += ' The token may have been created. If it is in the list, revoke it: it can’t be shown any more.'
 
   return (
@@ -67,7 +68,7 @@ export function CreateTokenDrawer({ onClose, onUnsure, onCreated }) {
       <div className="rounded-md border border-line bg-canvas p-3 text-[13px] text-ink-body">
         <p className="font-semibold text-ink">Read-only access</p>
         <ul className="mt-1.5 list-disc space-y-1 pl-5">
-          <li>It can read departments, designations, field settings, setup progress, the audit log without values, and each employee&apos;s code, name, department, designation, work email and status.</li>
+          <li>It can read departments, designations, field settings, setup progress, the audit log without values, and each employee&apos;s code, name, department, designation, office email and status.</li>
           <li>It can&apos;t read other personal details, custom field values, records or files, and it can&apos;t change anything.</li>
         </ul>
       </div>

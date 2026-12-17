@@ -69,7 +69,7 @@ export function DepartmentsPage() {
         <SearchInput className="max-w-[340px] flex-1 basis-60" label="Search departments" maxLength={100} value={search} onChange={setSearch} disabled={!DEPARTMENTS_AVAILABLE} />
         <ViewSwitch label="View" views={VIEWS} value={view} onChange={(next) => setParams(next === 'table' ? {} : { view: next }, { replace: true })} />
         <span className="hidden flex-1 sm:block" />
-        <Button variant="primary" icon={Plus} onClick={() => open('form')} disabled={!DEPARTMENTS_AVAILABLE} title={DEPARTMENTS_AVAILABLE ? undefined : "Departments can't be added until the backend provides them."}>
+        <Button variant="primary" icon={Plus} onClick={() => open('form')} disabled={!DEPARTMENTS_AVAILABLE} title={DEPARTMENTS_AVAILABLE ? undefined : "Departments can't be added yet."}>
           Add department
         </Button>
       </div>
