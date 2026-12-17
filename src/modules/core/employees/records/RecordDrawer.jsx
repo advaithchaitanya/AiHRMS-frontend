@@ -1,11 +1,12 @@
 /**
- * Purpose: Adds or edits one collection record: every field of the category except files. Sends only what
- * changed. If the record or a field changed meanwhile nothing is saved, and the draft stays until the
- * administrator chooses to reload.
+ * Purpose: Adds or edits one collection record. Files are added once it is saved, except in a category with
+ * nothing but file fields. Sends only what changed. If the record or a field changed meanwhile nothing is
+ * saved, and the draft stays until the administrator chooses to reload.
  */
 import { useState } from 'react'
 import { FieldInput } from '../../../../shared/domain/fields/components/FieldInput.jsx'
 import { changedValues, fieldProblems, isEditableField, toFormValue } from '../../../../shared/domain/fields/utils/fieldFormValues.js'
+import { uploadProblem } from '../../../../shared/domain/fields/utils/fileRules.js'
 import { useFocusInvalid } from '../../../../shared/hooks/useFocusInvalid.js'
 import { Drawer } from '../../../../shared/ui/overlays/Drawer.jsx'
 import { SaveError } from '../../components/SaveError.jsx'
@@ -18,8 +19,10 @@ import { createRecord, updateRecord } from './records.api.js'
 export function RecordDrawer({ employeeId, section, record, onClose, onReload, onSaved }) {
   // As it was when the drawer opened, so a reload behind it can't change what the edit started from.
   const [start] = useState(() => {
-    const fields = section.fields.filter(isEditableField)
-    return { record, fields, values: Object.fromEntries(fields.map((field) => [field.id, toFormValue(field, record?.values[field.id])])) }
+    const editable = section.fields.filter(isEditableField)
+    const withoutFiles = editable.filter((field) => field.type !== 'FILE_UPLOAD')
+    const fields = record || withoutFiles.length === 0 ? editable : withoutFiles
+    return { record, fields, filesLater: fields.length < editable.length, values: Object.fromEntries(fields.map((field) => [field.id, toFormValue(field, record?.values[field.id])])) }
   })
   const [values, setValues] = useState(start.values)
   const [errors, setErrors] = useState({}) // by field id
@@ -38,6 +41,11 @@ export function RecordDrawer({ employeeId, section, record, onClose, onReload, o
     setFormError(null)
     if (Object.keys(problems).length) {
       setFormError({ message: 'Check the marked fields.' })
+      return
+    }
+    const tooMuch = uploadProblem(changes.values)
+    if (tooMuch) {
+      setFormError({ message: tooMuch })
       return
     }
     if (!dirty) {
@@ -86,7 +94,7 @@ export function RecordDrawer({ employeeId, section, record, onClose, onReload, o
           />
         ))}
       </div>
-      {section.fields.some((field) => field.type === 'FILE_UPLOAD') && <p className="text-xs text-ink-2">Files can&apos;t be added or changed here yet.</p>}
+      {start.filesLater && <p className="text-xs text-ink-2">Save the record first, then edit it to add files.</p>}
     </Drawer>
   )
 }

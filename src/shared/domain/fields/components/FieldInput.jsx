@@ -1,12 +1,13 @@
 /**
- * Purpose: The form control of any configured field except files: text, email, phone, date, time,
- * select, multi-select or employee picker. An inactive option is offered only where it is already chosen.
+ * Purpose: The form control of any configured field: text, email, phone, date, time, select,
+ * multi-select, files or employee picker. An inactive option is offered only where it is already chosen.
  */
 import { Input } from '../../../ui/inputs/Input.jsx'
 import { Select } from '../../../ui/inputs/Select.jsx'
 import { Textarea } from '../../../ui/inputs/Textarea.jsx'
 import { EmployeePicker } from '../../employee/components/EmployeePicker.jsx'
 import { maxLengthOf } from '../utils/fieldFormValues.js'
+import { FileInput } from './FileInput.jsx'
 
 const INPUT_PROPS = {
   EMAIL: { type: 'email', inputMode: 'email', spellCheck: false },
@@ -61,6 +62,8 @@ export function FieldInput({ field, value, initialValue, onChange, error, requir
   const shared = { label: field.label, required, error }
 
   if (field.type === 'EMPLOYEE') return <EmployeePicker {...shared} value={value} onChange={onChange} excludeId={excludeEmployeeId} help={props.help} />
+
+  if (field.type === 'FILE_UPLOAD') return <FileInput field={field} value={value} initialValue={initialValue} onChange={onChange} error={error} />
 
   if (field.type === 'DROP_DOWN' || field.type === 'MULTI_SELECT') {
     const chosenBefore = [initialValue].flat()

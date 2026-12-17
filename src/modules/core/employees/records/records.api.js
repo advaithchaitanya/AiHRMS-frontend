@@ -16,6 +16,9 @@ export const RECORDS_AVAILABLE = true
 const pathOf = ({ employeeId, categoryId }, rest = '') => `/core/employees/${encodeURIComponent(employeeId)}/collections/${encodeURIComponent(categoryId)}/records${rest}`
 const recordPath = (at, record, action = '') => pathOf(at, `/${encodeURIComponent(record.id)}${action}`)
 
+/** The path of a file of a record, for FieldValueRenderer. */
+export const recordFilePath = (at, record) => (field, file) => recordPath(at, record, `/files/${encodeURIComponent(field.id)}/${encodeURIComponent(file.id)}`)
+
 /** GET …/records?archived=true&page=&page_size= → { items: [{ id, revision, values, archivedAt, archivedBy }], total, pageSize }, oldest first */
 export async function listArchivedRecords(at, { page = 1, pageSize = 10 } = {}, signal) {
   if (!RECORDS_AVAILABLE) return endpointUnavailable('Archived records')
@@ -36,7 +39,7 @@ export async function listArchivedRecords(at, { page = 1, pageSize = 10 } = {}, 
 /**
  * POST …/records { values, field_versions } → 201. 400 on `_` when no value is sent; 409 when the category is
  * archived, a field changed, or the employee has 100 active records in it.
- * @param {{ values: Record<string, unknown>, versions: Record<string, number> }} changes  by field id
+ * @param {{ values: Record<string, unknown>, versions: Record<string, number> }} changes  by field id; a File among the values is uploaded
  */
 export async function createRecord(at, { values, versions }) {
   if (!RECORDS_AVAILABLE) return endpointUnavailable('Adding records')

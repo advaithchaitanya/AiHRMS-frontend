@@ -37,7 +37,7 @@ Set a flag to `true` only once the endpoint behind it is deployed and matches th
 - **Field errors** come in two shapes, and `ApiError.fieldErrors` reads both. The forms show each message under its field and keep the user's draft.
   - `/core/...`: `details.fields` is `{ "<request_field>": "<human message>" }`.
   - The general API (`/auth/change-password`, `/employee-fields`, ...): `details` is `[{ "path", "message" }]`.
-- **Requests with files** are `multipart/form-data`: pass a `FormData` as the body and `httpClient` sends it as it is.
+- **Requests with files** are `multipart/form-data`: put the `File` in the body where it belongs and `httpClient` does the rest (§10.3).
 - **Auth on every request:** the browser sends the session cookie (`credentials: 'include'`) and the header `X-Requested-With: XMLHttpRequest`.
   - The backend must reject state-changing requests that lack the header; this is the CSRF check.
   - The backend must derive the tenant from the session only, never from a request field.
@@ -358,11 +358,11 @@ The Profile view and the Table view (`?view=table`) both read this one response 
 
 ### 10.1 Edit, status and password
 
-**Edit:** `PATCH /core/employees/:id` (JSON; `multipart/form-data` when files are sent, not used yet):
+**Edit:** `PATCH /core/employees/:id` (JSON; `multipart/form-data` when files are sent, §10.3):
 
 ```json
 { "revision", "first_name?", "middle_name?", "last_name?", "primary_phone_number?", "alternative_phone_number?",
-  "date_of_birth?", "gender?", "marital_status?", "department_id?", "designation_id?", "manager_id?",
+  "date_of_birth?", "gender?", "marital_status?", "department_id?", "designation_id?", "manager_id?", "photo?",
   "values?": { "<field id>": <encoded value or null> }, "field_versions?": { "<field id>": 3 } }
 ```
 
@@ -398,14 +398,24 @@ Under `/core/employees/:id/collections/:categoryId/records`. The active records 
 - `revision` is the record's own, not the employee's. `field_versions` works as in §10.1.
 - A record needs at least one value: otherwise 400 with the message under `_` in `details.fields`, shown as the problem of the whole form.
 - **409** means nothing was saved: the record changed, the record or its category is archived, a field's definition changed (named in `details.fields`), or the employee already has 100 active records in the category.
-- Records are archived, never deleted. Their files can't be added or changed in the UI yet.
+- Records are archived, never deleted.
+
+### 10.3 Photo and files
+
+New files travel with the save, on `PATCH /core/employees/:id`, `POST …/records` and `PATCH …/records/:recordId`, as `multipart/form-data`: one text part `data` with the usual JSON, and one part per file. The JSON names the part: `{ "upload": "file1" }`. `httpClient` does this for any body that holds a `File`.
+
+- **Photo:** `"photo": { "upload": "file1" }` adds or replaces it, `null` removes it. JPEG or PNG, 5 MB.
+- **File fields:** the value is always the whole list: `[{ "id": "<stored file>" }, { "upload": "file2" }]`. **A stored file left out is deleted for good**, as is a replaced photo. `null` removes all.
+- **Limits:** PDF, JPEG or PNG; 10 MB per file; 10 files and 20 MB per field, or the field's own lower limits (§6). One request takes at most 10 files and 20 MB (over → 413). The UI checks all of this first; the backend also checks the content (400 under the field).
+- **409 and 503** (storage unreachable, or too many uploads at once) save nothing. The chosen files stay in the form.
+- **Read:** `GET /core/employees/:id/photo`, `GET /core/employees/:id/files/:field/:fileId` and `GET …/records/:recordId/files/:field/:fileId` return the file itself. Unknown → 404, storage unreachable → 503.
+- **UI rule:** a new employee or record is saved first and gets its files by editing it. The exception is a category with only file fields, whose records can't exist without one.
 
 ## 11. Not yet specified (frontend screens deferred)
 
 The following V4.1 capabilities have no contract yet, and their screens are not built:
 
 - bulk import
-- document preview and download
 - export (PDF, XLSX, CSV ZIP)
 - directory filters and column customization
 - standard field label editing (§6.1)

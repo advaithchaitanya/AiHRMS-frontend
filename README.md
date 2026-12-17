@@ -54,18 +54,18 @@ No lint or test scripts exist yet.
   - the directory: server-side search, sorting by name or code, status and pagination
   - **Add employee:** labels come from the tenant's configuration. Department and designation pickers only offer compatible pairs. The initial password is sent once and never stored. The button is enabled only when the backend supports creation and the tenant has completed setup.
   - **Employee profile** (`/employees/:id`): a Profile view, and a Table view at `?view=table`. Every configured field is shown, with "Not provided" for missing values and empty states for collections.
-  - **Edit:** every field except the photo and files. The employee code and work email are fixed, because they are used to sign in. If someone else changed the employee meanwhile, nothing is saved and the draft stays.
+  - **Edit:** every field, the photo and files included. The employee code and work email are fixed, because they are used to sign in. If someone else changed the employee meanwhile, nothing is saved and the draft stays.
   - **Collection records:** adding, editing, archiving and restoring the records of each category, in both views. Archived records have their own list. Nothing is deleted.
+  - **Photo and files:** upload, view, download, replace and remove, on employees and on collection records. Types and sizes are checked before sending. Replacing or removing a file is permanent, and the form says so before saving.
   - **Change status** (active, inactive, exited): first shows what stops it, such as people who report to them, and what it ends.
   - **Reset password:** shows a temporary password once. It is never stored.
 
 **Deferred:**
 
 - bulk import
-- documents and export
+- export
 - directory filters and columns
 - saving standard field labels: the form works, but Save stays disabled until the backend supports it (API contract §6.1)
-- changing the photo and files of employees and records
 - the branding editor
 - tests and linting
 
@@ -73,7 +73,7 @@ No lint or test scripts exist yet.
 
 [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) lists every endpoint with its request and response shapes, and the `*_AVAILABLE` flag that turns each feature on. `nxt_hrms_backend` (migration 0005) serves all of them except branding, and every flag except `BRANDING_AVAILABLE` is on.
 
-Still needed: branding (`BRANDING_AVAILABLE` stays false until the backend has file storage). Photos are not stored either, so `photo_url` is always null.
+Still needed: the branding screens (`BRANDING_AVAILABLE` is false until they are built).
 
 To run against a local backend, start it on port 3000 (the Vite proxy forwards `/api` there) and add `http://localhost:5173` to its `CORS_ALLOWED_ORIGINS`.
 
