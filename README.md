@@ -4,7 +4,7 @@
 
 The tenant-administrator portal (V4.1 design) for HRMS. It is built with React 19, Vite 8, React Router 8 and Tailwind CSS v4, in JavaScript only.
 
-> **Status:** the portal is connected to `nxt_hrms_backend`. Only renaming standard fields is still switched off, because the backend doesn't support it yet; that action is disabled with a visible reason. The portal never shows invented data or fake success.
+> **Status:** the portal is connected to `nxt_hrms_backend`. Only renaming standard fields is still switched off, because the backend doesn't support it yet; the page says they can't be changed. The portal never shows invented data or fake success.
 
 ## Requirements
 
@@ -46,7 +46,7 @@ No lint or test scripts exist yet.
   - the overview
   - organization details, where the name can be changed
   - departments and designations: search, pages, add/edit drawers that confirm before discarding changes, archive (choosing where employees and sub-departments go) and restore. Departments also have a tree view and a head of department.
-  - employee fields: an Edit standard field drawer for display labels, plus adding, editing, archiving, restoring and clearing custom fields
+  - employee fields: the standard fields (read only), plus adding, editing, archiving, restoring and clearing custom fields
   - collection fields: adding, renaming, archiving and restoring categories, and the same field actions for each category
   - file upload fields have an upload type, file types and size limits (10 MB per file, 20 MB in total)
   - clearing an archived field is permanent: it lists every value first and needs the field's name typed
@@ -67,7 +67,7 @@ No lint or test scripts exist yet.
 - bulk import
 - export
 - choosing the directory's columns
-- saving standard field labels: the form works, but Save stays disabled until the backend supports it (API contract §6.1)
+- renaming standard fields: the form is built but not offered until the backend supports it (API contract §6.1)
 - tests and linting
 
 ## Backend dependencies

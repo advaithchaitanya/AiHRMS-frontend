@@ -8,6 +8,7 @@ import { useSession } from '../../../../auth/useSession.js'
 import { STANDARD_FIELD_KEYS as K, standardFieldLabel } from '../../../../shared/domain/employee/constants/standardEmployeeFields.js'
 import { getTenantConfiguration } from '../../../../shared/domain/tenant-configuration/tenantConfiguration.api.js'
 import { useApiQuery } from '../../../../shared/hooks/useApiQuery.js'
+import { useFocusInvalid } from '../../../../shared/hooks/useFocusInvalid.js'
 import { Drawer } from '../../../../shared/ui/overlays/Drawer.jsx'
 import { EmployeeCreationForm } from './EmployeeCreationForm.jsx'
 import { useCreateEmployee } from './useCreateEmployee.js'
@@ -24,6 +25,7 @@ export function AddEmployeeDrawer({ onClose, onCreated }) {
   const [values, setValues] = useState(EMPTY)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
+  const bodyRef = useFocusInvalid(formError)
 
   const fields = configuration.data?.employeeFields
   const labels = {
@@ -47,14 +49,20 @@ export function AddEmployeeDrawer({ onClose, onCreated }) {
     const nextErrors = validateEmployeeCreation(values, { labels })
     setErrors(nextErrors)
     setFormError(null)
-    if (Object.keys(nextErrors).length) return
+    if (Object.keys(nextErrors).length) {
+      setFormError({ message: 'Check the marked fields.' })
+      return
+    }
 
     try {
       const employee = await create(values)
       if (employee) onCreated(employee)
     } catch (error) {
-      setErrors(error.formFieldErrors ?? {})
-      setFormError(error?.message || "The employee couldn't be added. Try again.")
+      const fieldErrors = error.formFieldErrors ?? {}
+      setErrors(fieldErrors)
+      // A 400 only says that something is invalid; the fields say what.
+      const marked = error.status === 400 && Object.keys(fieldErrors).some((field) => field in EMPTY)
+      setFormError({ message: marked ? 'Check the marked fields.' : error.message || "The employee couldn't be added. Try again." })
     }
   }
 
@@ -67,9 +75,11 @@ export function AddEmployeeDrawer({ onClose, onCreated }) {
       onSubmit={handleSubmit}
       submitting={submitting}
       dirty={Object.values(values).some((value) => value !== '')}
-      error={formError}
+      error={formError?.message}
     >
-      <EmployeeCreationForm values={values} errors={errors} labels={labels} onChange={handleChange} />
+      <div ref={bodyRef}>
+        <EmployeeCreationForm values={values} errors={errors} labels={labels} onChange={handleChange} />
+      </div>
     </Drawer>
   )
 }

@@ -248,7 +248,7 @@ These use the backend's general API, not `/core`: camelCase bodies, responses wr
 - The UI lists all the values first and sends the request only after the field's name is typed. After any failed clear it loads the list again, so a clear that did work is reported as done.
 - An EMPLOYEE value in the preview is only an id, and it is shown as one.
 
-**Backend gap: standard field labels.** The V4.1 design lets admins rename standard fields (for example "Last name" → "Surname"). The Edit standard field drawer is built: it shows the fixed field name and type, the display label and a live preview, and its Save is disabled with the reason. The backend keeps the labels fixed (`PATCH /employee-fields/{standard key}` → 403 `STANDARD_FIELD_READ_ONLY`). Needed:
+**Backend gap: standard field labels.** The V4.1 design lets admins rename standard fields (for example "Last name" → "Surname"). The Edit standard field drawer is built (fixed field name and type, display label, live preview) but isn't offered while the flag is off. The backend keeps the labels fixed (`PATCH /employee-fields/{standard key}` → 403 `STANDARD_FIELD_READ_ONLY`). Needed:
 - `PATCH /employee-fields/{standard key}` accepts `{ label }` only (any other key → 400) and stores a tenant-level display label. `default_label` stays the built-in name.
 - The same label rules as custom fields: 1–255 characters, unique across standard and custom fields (409 `NAME_TAKEN`). Response `200 { data: field }`.
 - `GET /core/configuration` returns the tenant's label in `label`.
