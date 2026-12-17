@@ -44,7 +44,7 @@ No lint or test scripts exist yet.
 - **Home:** company card with the logo and banner, greeting and quick access. **Edit branding** adds, replaces and removes the two images (JPEG or PNG, 5 MB) with a preview. Replacing or removing one is permanent, and the form says so.
 - **Setup:**
   - the overview
-  - organization details, read-only
+  - organization details, where the name can be changed
   - departments and designations: search, pages, add/edit drawers that confirm before discarding changes, archive (choosing where employees and sub-departments go) and restore. Departments also have a tree view and a head of department.
   - employee fields: an Edit standard field drawer for display labels, plus adding, editing, archiving, restoring and clearing custom fields
   - collection fields: adding, renaming, archiving and restoring categories, and the same field actions for each category

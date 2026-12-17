@@ -12,18 +12,21 @@ export const SETUP_AVAILABLE = true
 /** The four setup tasks. Their keys are part of the API contract. */
 export const SETUP_TASKS = Object.freeze(['departments', 'designations', 'employee_fields', 'collection_fields'])
 
-/** GET /core/setup → { completed_at: string|null, tasks: [{ key, reviewed_at: string|null }] } */
+/**
+ * GET /core/setup → { completed_at: string|null, tasks: [{ key, reviewed_at: string|null }] }
+ * @returns {Promise<{ completed: boolean, reviewedAt: Record<string, string|null>, reviewedCount: number }>}
+ */
 export async function getSetupStatus(signal) {
   if (!SETUP_AVAILABLE) return endpointUnavailable('Setup progress')
   const data = await http.get('/core/setup', { signal })
   if (!Array.isArray(data?.tasks)) {
     throw new ApiError({ status: 200, code: ERROR_CODES.MALFORMED_RESPONSE, message: 'The setup response is missing its task list.' })
   }
-  const reviewed = new Set(data.tasks.filter((task) => task?.reviewed_at).map((task) => task.key))
+  const reviewedAt = Object.fromEntries(SETUP_TASKS.map((key) => [key, data.tasks.find((task) => task?.key === key)?.reviewed_at ?? null]))
   return {
     completed: Boolean(data.completed_at),
-    reviewed: Object.fromEntries(SETUP_TASKS.map((key) => [key, reviewed.has(key)])),
-    reviewedCount: SETUP_TASKS.filter((key) => reviewed.has(key)).length,
+    reviewedAt,
+    reviewedCount: SETUP_TASKS.filter((key) => reviewedAt[key]).length,
   }
 }
 

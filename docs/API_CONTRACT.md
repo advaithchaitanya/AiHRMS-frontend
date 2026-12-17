@@ -90,7 +90,9 @@ Routes without `/core` are the backend's general API: camelCase, the result in `
 
 ### Organization details
 
-`GET /organisation` returns `{ data: { id, name, code, status, createdAt } }`, with `status` `ACTIVE` or `SUSPENDED`. Read-only: there is no route to change it yet.
+`GET /organisation` returns `{ data: { id, name, code, status, createdAt, revision } }`, with `status` `ACTIVE` or `SUSPENDED`.
+
+`PATCH /organisation { revision, name }` changes the name (1–255 characters, one line) and returns the same. The code and status can't be changed. 409: the name, logo or banner changed since `revision` was read (they share one `revision`); nothing is saved. The header's name comes from `GET /auth/session`, so the session is loaded again after a save.
 
 ### Departments
 
@@ -236,7 +238,7 @@ These use the backend's general API, not `/core`: camelCase bodies, responses wr
 | Check before archiving | `POST {base}/{field}/archive?preview=true` | changes nothing: `{ data: { allowed, blockers, effects: { rowsWithValues } } }` |
 | Archive field | `POST {base}/{field}/archive` | values and the slot are kept; 409 `ALREADY_ARCHIVED` |
 | Restore field | `POST {base}/{field}/restore` | 409 `NOT_ARCHIVED`, `NAME_TAKEN`, `FIELD_CLEARED`, `CATEGORY_ARCHIVED` |
-| Values a clear removes | `GET {base}/{field}/clear-preview?page=&pageSize=` | `{ data: { field, label, count, items: [{ recordId?, employeeId, employeeCode, name, value }] }, meta: { page, pageSize, total } }`; 409 `NOT_ARCHIVED`, 404 once cleared |
+| Values a clear removes | `GET {base}/{field}/clear-preview?page=&pageSize=` | `{ data: { field, label, count, items: [{ recordId?, employeeId, employeeCode, name, value, valueEmployee? }] }, meta: { page, pageSize, total } }`. `valueEmployee: { id, code, name }` only for an employee reference: the person it points at. 409 `NOT_ARCHIVED`, 404 once cleared |
 | **Clear field (permanent)** | `POST {base}/{field}/clear` | `{ confirm: true }` → `{ data: { clearedCount, ... } }`; 503 when it takes too long and nothing was changed |
 | Archived categories | `GET /collection-categories?archived=true&page=&pageSize=` | `{ id, key, label, archivedAt, archivedBy }` with `meta.total` |
 | Archive category | `POST /collection-categories/{categoryId}/archive` | `?preview=true` gives `effects: { activeFields, records }`; its fields and records keep their own state |
@@ -257,7 +259,7 @@ These use the backend's general API, not `/core`: camelCase bodies, responses wr
 | Action | Method and path | Success |
 |---|---|---|
 | Read | `GET /core/setup` | `{ "completed_at": null, "tasks": [{ "key", "reviewed_at": null }] }` |
-| Mark a task reviewed | `PATCH /core/setup/tasks/:task` with body `{ "reviewed": true }` | 200 with the same shape |
+| Mark a task reviewed | `PATCH /core/setup/tasks/:task` with body `{ "reviewed": true }` | 200 with the same shape. A task is reviewed once: a second call keeps the first date and isn't audited, so the UI shows the date instead of the button |
 | Finish | `POST /core/setup/complete` | 200 with the same shape; 409 `CONFLICT` if any task is unreviewed |
 
 - Task keys are `departments`, `designations`, `employee_fields` and `collection_fields`.
@@ -450,7 +452,7 @@ The following V4.1 capabilities have no contract yet, and their screens are not 
 
 - bulk import
 - export (PDF, XLSX, CSV ZIP)
-- directory filters and column customization
+- directory filters and column customization (the backend supports both now: `POST /core/employees/search` in its docs/api.md)
 - standard field label editing (§6.1)
 - field version history
 

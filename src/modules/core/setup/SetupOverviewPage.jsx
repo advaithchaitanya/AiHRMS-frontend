@@ -60,7 +60,7 @@ export function SetupOverviewPage() {
 
   const status = query.data
   const completed = status?.completed === true
-  const firstOpen = status ? TASKS.find((task) => !status.reviewed[task.key])?.key : undefined
+  const firstOpen = status ? TASKS.find((task) => !status.reviewedAt[task.key])?.key : undefined
 
   let finishReason = null
   if (!status) finishReason = isUnavailable(query.error) ? "Finishing setup isn't available yet: the backend doesn't store setup completion." : 'Setup progress is still loading.'
@@ -107,7 +107,7 @@ export function SetupOverviewPage() {
 
       <ul>
         {TASKS.map((task) => {
-          const reviewed = status?.reviewed[task.key] === true
+          const reviewed = Boolean(status?.reviewedAt[task.key])
           return (
             <li key={task.key}>
               <Card className="mt-3 flex flex-wrap items-center gap-[15px] p-[17px] sm:flex-nowrap">

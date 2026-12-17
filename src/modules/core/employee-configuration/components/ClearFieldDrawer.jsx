@@ -15,15 +15,23 @@ import { formatFileSize } from '../../../../shared/utils/formatFileSize.js'
 import { clearField, previewFieldClear } from '../fieldConfiguration.api.js'
 import { countRows } from './FieldArchive.jsx'
 
-/** The value as plain text lines. The preview has an employee reference as an id only. */
+/** The value as plain text lines. */
 function valueLines(field, raw) {
-  if (field.type === 'EMPLOYEE') return [`Employee ID ${raw}`]
   const value = normalizeFieldValue(field, raw)
   const withNote = (text, note) => (note ? `${text} (${note})` : text)
   if (value.kind === 'text') return [withNote(value.text, value.note)]
   if (value.kind === 'tags') return [value.items.map((item) => withNote(item.label, item.note)).join(', ')]
   if (value.kind === 'files') return value.files.map((file) => withNote(file.name, formatFileSize(file.sizeBytes)))
   return ['Value not shown']
+}
+
+function PersonCell({ name, code }) {
+  return (
+    <>
+      <span className="font-medium text-ink [overflow-wrap:anywhere]">{name}</span>
+      <span className="block text-xs text-ink-2">{code}</span>
+    </>
+  )
 }
 
 /** Why there is nothing left to clear, or undefined. */
@@ -67,22 +75,21 @@ export function ClearFieldDrawer({ categoryId, field, onClose, onReload, onClear
     {
       key: 'employee',
       header: 'Employee',
-      render: (row) => (
-        <>
-          <span className="font-medium text-ink [overflow-wrap:anywhere]">{row.name}</span>
-          <span className="block text-xs text-ink-2">{row.code}</span>
-        </>
-      ),
+      render: (row) => <PersonCell name={row.name} code={row.code} />,
     },
     {
       key: 'value',
       header: 'Value to be removed',
       render: (row) =>
-        valueLines(field, row.value).map((line, index) => (
-          <span key={index} className="block [overflow-wrap:anywhere]">
-            {line}
-          </span>
-        )),
+        row.valueEmployee ? (
+          <PersonCell name={row.valueEmployee.name} code={row.valueEmployee.code} />
+        ) : (
+          valueLines(field, row.value).map((line, index) => (
+            <span key={index} className="block [overflow-wrap:anywhere]">
+              {line}
+            </span>
+          ))
+        ),
     },
   ]
 
