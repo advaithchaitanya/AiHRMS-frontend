@@ -33,27 +33,25 @@ export function SessionProvider({ children }) {
     return () => controller.abort()
   }, [])
 
-  // One refused request isn't proof (it may have started before a new cookie arrived), so the server
-  // is asked. If it can't be reached, nothing changes and the page shows its own error.
-  useEffect(
-    () =>
-      onSessionProblem(async () => {
-        if (recheckingRef.current) return
-        recheckingRef.current = true
-        try {
-          const data = await fetchSession()
-          setSession((current) => {
-            if (current.status !== 'authenticated') return current
-            return data ? signedIn(data) : { ...SIGNED_OUT, expired: true }
-          })
-        } catch {
-          // Keep the current state.
-        } finally {
-          recheckingRef.current = false
-        }
-      }),
-    [],
-  )
+  /** Asks the server for the session again. If it can't be reached, nothing changes. */
+  const refresh = useCallback(async () => {
+    if (recheckingRef.current) return
+    recheckingRef.current = true
+    try {
+      const data = await fetchSession()
+      setSession((current) => {
+        if (current.status !== 'authenticated') return current
+        return data ? signedIn(data) : { ...SIGNED_OUT, expired: true }
+      })
+    } catch {
+      // Keep the current state; the page that was refused shows its own error.
+    } finally {
+      recheckingRef.current = false
+    }
+  }, [])
+
+  // One refused request isn't proof (it may have started before a new cookie arrived), so the server is asked.
+  useEffect(() => onSessionProblem(refresh), [refresh])
 
   const signIn = useCallback(async (credentials) => {
     const data = await apiSignIn(credentials)
@@ -75,7 +73,7 @@ export function SessionProvider({ children }) {
     setSession((current) => (current.user ? { ...current, user: { ...current.user, passwordChangeRequired: false } } : current))
   }, [])
 
-  const value = useMemo(() => ({ ...session, restoreError, signIn, signOut, changePassword }), [session, restoreError, signIn, signOut, changePassword])
+  const value = useMemo(() => ({ ...session, restoreError, signIn, signOut, changePassword, refresh }), [session, restoreError, signIn, signOut, changePassword, refresh])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

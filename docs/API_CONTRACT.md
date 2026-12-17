@@ -21,6 +21,7 @@ Purpose: this document lists every endpoint the V4.1 admin portal calls, with th
 | `STANDARD_LABEL_EDITING_AVAILABLE` | `src/modules/core/employee-configuration/fieldConfiguration.api.js` | §6.1 |
 | `EMPLOYEE_CREATION_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §9.1 |
 | `PROFILE_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §10 |
+| `EMPLOYEE_EDITING_AVAILABLE` | `src/modules/core/employees/employees.api.js` | §10.1 |
 
 Set a flag to `true` only once the endpoint behind it is deployed and matches this document.
 
@@ -277,10 +278,11 @@ Until this exists, Home shows a neutral banner and a building icon, and **Edit b
 ```json
 request  { "search": "", "sort": { "field": "name", "direction": "asc" }, "page": 1, "page_size": 25 }
 response { "items": [{ "id", "first_name", "middle_name", "last_name", "employee_code", "photo_url",
-                       "department": { "id", "name" } | null, "designation": { "id", "name" } | null }],
+                       "employment_status", "department": { "id", "name" } | null, "designation": { "id", "name" } | null }],
            "total", "page", "page_size" }
 ```
 
+- `sort.field` is `name` or `employee_code`. Every employment status is listed.
 - Search matches the full name or the code. Filtering, sorting and pagination run on the server; the frontend never downloads the whole table.
 - If a page is out of range, the response returns an empty `items` with the real `total`, and the UI steps back to the last page.
 - Filters, column selection and export use a request extension that will be specified together with the backend filter allowlist.
@@ -353,11 +355,39 @@ The frontend maps `details.fields` keys to the form fields, keeps the draft on a
 
 The Profile view and the Table view (`?view=table`) both read this one response together with §6.
 
+### 10.1 Edit, status and password
+
+**Edit:** `PATCH /core/employees/:id` (JSON; `multipart/form-data` when files are sent, not used yet):
+
+```json
+{ "revision", "first_name?", "middle_name?", "last_name?", "primary_phone_number?", "alternative_phone_number?",
+  "date_of_birth?", "gender?", "marital_status?", "department_id?", "designation_id?", "manager_id?",
+  "values?": { "<field id>": <encoded value or null> }, "field_versions?": { "<field id>": 3 } }
+```
+
+- Only changed keys are sent, with the `revision` the edit started from. `null` clears; `department_id` and `designation_id` can't be cleared. An EMPLOYEE value is sent as an id.
+- Each value in `values` needs the `version` of its field (§6) in `field_versions`.
+- `employee_code` and `office_email` are sign-in names and can't be edited.
+- **409** means nothing was saved: either the employee changed (no field named) or a field's definition did (named in `details.fields`). The draft stays and the admin can reload.
+- The manager must be active, not the employee and not anyone below them. Gender and marital status are free text, at most 50 characters.
+- An inactive option may stay where it is already chosen, but can't be newly chosen.
+
+**Status:** `POST /employees/:id/status` `{ "status": "ACTIVE | INACTIVE | EXITED" }` (general API, `{ data }`):
+
+- `?preview=true` changes nothing and returns `{ allowed, blockers: [{ code, message, details }], effects: { sessionsToRevoke, apiTokensToRevoke } }`. The UI always asks this first.
+- Blockers: `REASSIGNMENT_REQUIRED` (`details: { directReports, headedDepartments }`, each `{ total, items }`, at most 50 items), `ARCHIVED_REFERENCE` (`details: { department?, designation? }`), `SELF_STATUS_CHANGE`, `STATUS_UNCHANGED`, `LAST_TENANT_ADMIN`.
+- Leaving ACTIVE ends the employee's sessions and revokes their API tokens for good.
+
+**Password reset:** `POST /core/employees/:id/reset-password`, no body → `{ "temporary_password", "sessions_revoked", "api_tokens_revoked" }`.
+
+- The password is in this answer only. The UI shows it once and never stores it. The employee must choose a new one at first use.
+- 409 for one's own account and for an employee who isn't active; the button is disabled for both.
+
 ## 11. Not yet specified (frontend screens deferred)
 
 The following V4.1 capabilities have no contract yet, and their screens are not built:
 
-- employee editing and bulk import
+- bulk import
 - document preview and download
 - export (PDF, XLSX, CSV ZIP)
 - directory filters and column customization

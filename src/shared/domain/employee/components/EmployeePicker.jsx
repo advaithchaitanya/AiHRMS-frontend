@@ -26,9 +26,10 @@ function Person({ person }) {
 
 /**
  * @param {{ label: string, value: object|null, onChange: (person: object|null) => void, help?: string, error?: string,
- *           required?: boolean }} props  value: { id, firstName, middleName, lastName, code }
+ *           required?: boolean, excludeId?: string }} props
+ *   value: { id, firstName, middleName, lastName, code }. excludeId: an employee who can't be chosen.
  */
-export function EmployeePicker({ label, value, onChange, help, error, required }) {
+export function EmployeePicker({ label, value, onChange, help, error, required, excludeId }) {
   const listId = useId()
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
@@ -37,7 +38,7 @@ export function EmployeePicker({ label, value, onChange, help, error, required }
   const moveFocus = useRef(false)
   const search = useDebounce(text.trim())
   const query = useApiQuery((signal) => (open ? lookupEmployees({ search }, signal) : Promise.resolve([])), ['employee-picker', open, search])
-  const people = query.data ?? []
+  const people = (query.data ?? []).filter((person) => person.id !== excludeId)
   const active = people[activeIndex]
 
   function choose(person) {
@@ -72,7 +73,7 @@ export function EmployeePicker({ label, value, onChange, help, error, required }
     return (
       <FormField label={label} required={required} help={help} error={error}>
         {({ id, describedBy, invalid }) => (
-          <div id={id} role="group" aria-label={label} aria-describedby={describedBy} className={cx(controlClass(invalid), 'flex items-center gap-2 py-1 pr-1')}>
+          <div id={id} role="group" aria-label={label} aria-invalid={invalid || undefined} aria-describedby={describedBy} className={cx(controlClass(invalid), 'flex items-center gap-2 py-1 pr-1')}>
             <Person person={value} />
             <IconButton
               ref={focusIfMoved}

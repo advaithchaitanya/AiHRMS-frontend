@@ -19,9 +19,10 @@ export async function lookupEmployees({ search = '', limit = 20 } = {}, signal) 
   return (data?.items ?? []).map(normalizeEmployeeReference)
 }
 
-/** Wire employee reference → app shape. Also used for embedded references in other responses. */
+/** Wire employee reference → app shape. Also used for embedded references; an already converted one stays as it is. */
 export function normalizeEmployeeReference(item) {
   if (!item?.id) return null
+  if ('firstName' in item) return item
   return {
     id: item.id,
     firstName: item.first_name ?? '',

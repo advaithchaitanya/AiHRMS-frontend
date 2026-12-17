@@ -14,8 +14,9 @@ export const SessionContext = createContext(null)
  *             restoreError: unknown,
  *             signIn: (credentials: { email: string, password: string }) => Promise<void>,
  *             signOut: () => Promise<void>,
+ *             refresh: () => Promise<void>,
  *             changePassword: (passwords: { currentPassword: string, newPassword: string }) => Promise<void> }}
- *   expired: the session ended by itself (not by signing out).
+ *   expired: the session ended by itself (not by signing out). refresh: loads the user and tenant again.
  */
 export function useSession() {
   const context = useContext(SessionContext)

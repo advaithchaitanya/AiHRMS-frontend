@@ -1,7 +1,7 @@
 /**
  * Purpose: Employee profile page (/employees/:employeeId): loads the tenant configuration and the
  * employee, and shows every configured field and collection in the Profile view or, with
- * ?view=table, the Table view. Shows genuine loading, error, not-found and not-connected states.
+ * ?view=table, the Table view, with the actions on the employee. Shows genuine loading, error, not-found and not-connected states.
  */
 import { useMemo } from 'react'
 import { useParams, useSearchParams } from 'react-router'
@@ -15,6 +15,7 @@ import { BackButton } from '../../../../shared/ui/navigation/BackButton.jsx'
 import { Breadcrumbs } from '../../../../shared/ui/navigation/Breadcrumbs.jsx'
 import { formatPersonName } from '../../../../shared/utils/getInitials.js'
 import { CORE_PATHS } from '../../paths.js'
+import { EmployeeActions } from '../actions/EmployeeActions.jsx'
 import { getEmployeeProfile } from '../employees.api.js'
 import { resolveProfileSections } from '../utils/resolveProfileSections.js'
 import { EmployeeProfileHeader } from './EmployeeProfileHeader.jsx'
@@ -29,10 +30,14 @@ export function EmployeeProfilePage() {
 
   const configuration = useApiQuery((signal) => getTenantConfiguration(signal), ['configuration', tenant?.id])
   const profile = useApiQuery((signal) => getEmployeeProfile(employeeId, signal), ['employee-profile', tenant?.id, employeeId])
-  const sections = useMemo(
-    () => (configuration.data && profile.data ? resolveProfileSections(configuration.data, profile.data) : null),
-    [configuration.data, profile.data],
-  )
+  // While another employee is loading, the query still has the one shown before.
+  const employee = profile.data?.id === employeeId?.toLowerCase() ? profile.data : null
+  const sections = useMemo(() => (configuration.data && employee ? resolveProfileSections(configuration.data, employee) : null), [configuration.data, employee])
+
+  function reload() {
+    configuration.reload()
+    profile.reload()
+  }
 
   function changeView(next) {
     setSearchParams(
@@ -46,7 +51,7 @@ export function EmployeeProfilePage() {
     )
   }
 
-  const name = profile.data ? formatPersonName(profile.data) : 'Employee'
+  const name = employee ? formatPersonName(employee) : 'Employee'
   const failed = profile.error ?? configuration.error
 
   let body
@@ -55,8 +60,13 @@ export function EmployeeProfilePage() {
   else
     body = (
       <>
-        <EmployeeProfileHeader profile={profile.data} view={view} onViewChange={changeView} />
-        {view === 'table' ? <EmployeeTableView sections={sections} profile={profile.data} /> : <EmployeeProfileView sections={sections} profile={profile.data} />}
+        <EmployeeProfileHeader
+          profile={employee}
+          actions={<EmployeeActions key={employee.id} profile={employee} sections={sections} reloading={profile.loading || configuration.loading} onReload={reload} />}
+          view={view}
+          onViewChange={changeView}
+        />
+        {view === 'table' ? <EmployeeTableView sections={sections} profile={employee} /> : <EmployeeProfileView sections={sections} profile={employee} />}
       </>
     )
 

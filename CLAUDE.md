@@ -51,12 +51,13 @@ src/shared/hooks/             useApiQuery (abortable query), usePagedQuery (list
 src/modules/core/             paths.js, navigation.js, routes.jsx, setup/, organization/, departments/, designations/,
                               components/ (ArchiveDrawer, ArchiveDialog, RestoreDialog, SaveError, recordColumns),
                               employee-configuration/ (tabs + employee-fields/ + collection-fields/),
-                              employees/ (directory, creation/, profile/, utils/)
+                              employees/ (directory, creation/, profile/, actions/, components/, utils/)
 src/modules/Onboarding/       intentionally empty
 docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVAILABLE flag
 ```
 - **Edits** send only what changed. A 409 without a field keeps the form and offers to reload (`isStale`, `SaveError`).
 - **Archiving** always asks the server first (`?preview=true`) what it affects: `ArchiveDrawer` when dependants must be moved, `ArchiveDialog` when nothing has to be.
+- **The temporary password** of a reset lives only in the state of `ResetPasswordDialog`. Never store, log or put it in a toast or URL.
 - **Clearing a field** is permanent. Keep the value list and the typed confirmation in `ClearFieldDrawer`; never call `clearField` from anywhere else.
 - **Dependency direction:**
   - `app` → `modules/core` → `shared`. `shared/ui` never imports `shared/domain`, and `shared` never imports `modules`.
@@ -71,14 +72,16 @@ docs/API_CONTRACT.md          every endpoint the frontend needs, with each *_AVA
   - Login: work email + password, validation, no double submit. Session expiry, change password and forced change of a temporary password.
   - Protected shell: collapsible primary sidebar; Setup sidebar shown only under `/setup`, which becomes a select on small screens.
   - Home: company card, greeting, quick access.
-  - Setup overview, organization details (read-only), departments and designations (search, pages, add/edit drawers with dirty-close confirmation, archive with reassignment, restore, archived view; departments also have a tree and an employee picker for the head), and the employee directory (search, pagination).
+  - Setup overview, organization details (read-only), departments and designations (search, pages, add/edit drawers with dirty-close confirmation, archive with reassignment, restore, archived view; departments also have a tree and an employee picker for the head), and the employee directory (search, sorting, status, pagination).
   - Add employee (`modules/core/employees/creation/`): drawer with tenant-configured labels, department and designation lookups with compatibility filtering, and a password field. It is enabled only when `EMPLOYEE_CREATION_AVAILABLE` is true and setup is complete. The password is sent once and never kept.
   - Field editors (`employee-configuration/components/`, adapter `fieldConfiguration.api.js`): `CustomFieldsSection` adds, edits, archives, restores and clears the custom fields of employees or of one category; categories can be added, renamed, archived and restored. The editor includes options, file upload settings (single/multiple, file types, size limits), a live preview, free-slot types and confirmation when existing values are affected. Standard fields open an Edit standard field drawer for the display label.
     - Renaming standard fields is gated by a backend gap (contract §6.1, `STANDARD_LABEL_EDITING_AVAILABLE`): the form works, and Save is disabled with the reason.
   - Employee profile at `/employees/:employeeId`: Profile view, plus Table view via `?view=table`. Every configured field and collection is shown, with "Not provided" or empty states. Values render through `shared/domain/fields` (`FieldValueRenderer`).
+  - Employee actions (`modules/core/employees/actions/`): edit (only what changed, with the `revision` and each custom field's `version`), change status (asks `?preview=true` first) and reset password. `PlacementFields` is the department and designation pair of the add and edit forms.
+  - Field forms: `FieldInput` with `shared/domain/fields/utils/fieldFormValues.js` edits any configured field except files. Use them for collection records too.
   - Every `*_AVAILABLE` flag is true except branding and standard label editing.
 - **Deferred:**
-  - Employee editing and bulk import, documents, export, directory filters and columns.
+  - Bulk import, documents, export, directory filters and columns.
   - Saving standard field labels (backend gap), storing employee files, field version history, and the branding editor.
   - A route-level unsaved-changes blocker for full pages (`useUnsavedChanges` is ready).
   - Tests and linting (no test runner or ESLint is installed).
