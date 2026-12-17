@@ -1,8 +1,8 @@
 /**
  * Purpose: Employee fields tab (V4.1): the tenant's standard fields (with their configured display
  * labels) and custom fields, plus slot capacity, all from the tenant configuration. Custom fields
- * are managed in CustomFieldsSection. Standard fields open their own drawer for the display label,
- * whose Save stays disabled with the reason until the backend allows renaming them.
+ * are managed in CustomFieldsSection. Standard fields can't be changed; the drawer for their display label
+ * is offered only once the backend allows renaming them (STANDARD_LABEL_EDITING_AVAILABLE).
  */
 import { Info, ListPlus, Pencil, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
@@ -14,7 +14,7 @@ import { useToast } from '../../../../shared/ui/feedback/ToastProvider.jsx'
 import { SetupTaskFooter } from '../../setup/components/SetupTaskFooter.jsx'
 import { CustomFieldsSection } from '../components/CustomFieldsSection.jsx'
 import { FieldsTable } from '../components/FieldsTable.jsx'
-import { STANDARD_LABEL_REASON, StandardFieldDrawer } from '../components/StandardFieldDrawer.jsx'
+import { StandardFieldDrawer } from '../components/StandardFieldDrawer.jsx'
 import { useConfigurationQuery } from '../EmployeeConfigurationPage.jsx'
 import { FIELD_EDITING_AVAILABLE, STANDARD_LABEL_EDITING_AVAILABLE } from '../fieldConfiguration.api.js'
 
@@ -57,14 +57,14 @@ export function EmployeeFieldsPage() {
         {!STANDARD_LABEL_EDITING_AVAILABLE && (
           <p className="mb-3 flex items-start gap-2 text-xs text-ink-2">
             <Info aria-hidden="true" size={15} className="mt-px shrink-0 text-ink-3" />
-            {STANDARD_LABEL_REASON}
+            Standard fields are the same for every company, so they can't be changed. Use custom fields for anything else you need.
           </p>
         )}
         <FieldsTable
           caption="Standard employee fields"
           fields={standard}
           showDefaultLabel
-          renderActions={(field) => <IconButton icon={Pencil} size={16} label={`Edit ${field.label}`} onClick={() => setEditingStandard(field)} />}
+          renderActions={STANDARD_LABEL_EDITING_AVAILABLE ? (field) => <IconButton icon={Pencil} size={16} label={`Edit ${field.label}`} onClick={() => setEditingStandard(field)} /> : undefined}
           empty={<EmptyState title="No standard fields reported" />}
         />
 

@@ -1,9 +1,12 @@
 /**
  * Purpose: Search box with a leading icon and a clear button, used by list toolbars. The visible
- * placeholder doubles as the accessible label.
+ * placeholder doubles as the accessible label. The text stops at the longest search the backend takes.
  */
 import { Search, X } from 'lucide-react'
 import { cx } from '../../utils/cx.js'
+
+/** Longest search text the backend takes. */
+export const SEARCH_MAX = 100
 
 export function SearchInput({ value, onChange, label, className, disabled, ...props }) {
   return (
@@ -22,6 +25,7 @@ export function SearchInput({ value, onChange, label, className, disabled, ...pr
         aria-label={label}
         placeholder={label}
         disabled={disabled}
+        maxLength={SEARCH_MAX}
         className="w-full min-w-0 bg-transparent py-2.5 text-ink-body outline-none [&::-webkit-search-cancel-button]:hidden"
         {...props}
       />

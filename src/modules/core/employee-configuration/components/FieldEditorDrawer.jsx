@@ -7,6 +7,7 @@
  */
 import { useState } from 'react'
 import { fieldTypeLabel } from '../../../../shared/domain/fields/constants/fieldTypes.js'
+import { useFocusInvalid } from '../../../../shared/hooks/useFocusInvalid.js'
 import { Input } from '../../../../shared/ui/inputs/Input.jsx'
 import { Select } from '../../../../shared/ui/inputs/Select.jsx'
 import { ConfirmDialog } from '../../../../shared/ui/overlays/ConfirmDialog.jsx'
@@ -38,10 +39,9 @@ function slotFull(capacity, type) {
   return Boolean(slot) && slot.used >= slot.total
 }
 
-function initialValues(field, types, capacity) {
+function initialValues(field) {
   if (field) return { label: field.label, type: field.type, options: existingOptionRows(field.options), fileSettings: fileSettingsFromConfig(field.fileUploadConfig) }
-  const type = types.find((item) => !slotFull(capacity, item)) ?? ''
-  return { label: '', type, options: takesOptions(type) ? [newOptionRow()] : [], fileSettings: fileSettingsFromConfig(null) }
+  return { label: '', type: '', options: [], fileSettings: fileSettingsFromConfig(null) }
 }
 
 function validate(values, { editing, takenLabels }) {
@@ -84,10 +84,11 @@ export function FieldEditorDrawer({ field, categoryId, categoryLabel, capacity, 
   const scope = categoryId ? 'collection' : 'employee'
   const editing = Boolean(field)
   const types = CREATABLE_TYPES[scope]
-  const [initial] = useState(() => initialValues(field, types, capacity))
+  const [initial] = useState(() => initialValues(field))
   const [values, setValues] = useState(initial)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
+  const bodyRef = useFocusInvalid(formError)
   const [submitting, setSubmitting] = useState(false)
   const [acknowledgement, setAcknowledgement] = useState(null)
 
@@ -126,7 +127,7 @@ export function FieldEditorDrawer({ field, categoryId, categoryLabel, capacity, 
         return
       }
       setErrors(error?.formFieldErrors ?? {})
-      setFormError(<SaveError error={error} onReload={onReload} />)
+      setFormError({ line: <SaveError error={error} onReload={onReload} /> })
     }
   }
 
@@ -136,7 +137,10 @@ export function FieldEditorDrawer({ field, categoryId, categoryLabel, capacity, 
     const nextErrors = validate(values, { editing, takenLabels })
     setErrors(nextErrors)
     setFormError(null)
-    if (Object.keys(nextErrors).length) return
+    if (Object.keys(nextErrors).length) {
+      setFormError({ line: 'Check the marked fields.' })
+      return
+    }
     if (editing && Object.keys(changes()).length === 0) onClose()
     else save()
   }
@@ -153,69 +157,69 @@ export function FieldEditorDrawer({ field, categoryId, categoryLabel, capacity, 
         onSubmit={handleSubmit}
         submitting={submitting}
         dirty={snapshot(values) !== snapshot(initial)}
-        error={formError}
+        error={formError?.line}
       >
-        <Input
-          label="Field label"
-          required
-          value={values.label}
-          maxLength={FIELD_LIMITS.label}
-          placeholder="e.g. Blood group"
-          error={errors.label}
-          onChange={(event) => {
-            setValues((current) => ({ ...current, label: event.target.value }))
-            setErrors((current) => ({ ...current, label: undefined }))
-          }}
-          data-autofocus
-        />
-        {editing ? (
-          <Input label="Field type" value={typeName(field.type)} disabled help="The type can't be changed after a field is created." />
-        ) : (
-          <Select
-            label="Field type"
+        <div ref={bodyRef}>
+          <Input
+            label="Field label"
             required
-            value={values.type}
-            options={typeOptions}
-            emptyLabel={allFull ? 'No free slots' : undefined}
-            disabled={allFull}
-            error={errors.type}
-            help={
-              allFull
-                ? 'Every field type is at its limit. To free a slot, archive a field and then clear it.'
-                : typeOptions.some((option) => option.disabled)
-                  ? 'An archived field keeps its slot until it is cleared.'
-                  : scope === 'collection'
-                    ? 'Collection fields can’t reference employees.'
-                    : undefined
-            }
-            onChange={(event) => setType(event.target.value)}
-          />
-        )}
-        {takesOptions(values.type) && (
-          <OptionsEditor
-            rows={values.options}
-            error={errors.options}
-            onChange={(options) => {
-              setValues((current) => ({ ...current, options }))
-              setErrors((current) => ({ ...current, options: undefined }))
+            value={values.label}
+            maxLength={FIELD_LIMITS.label}
+            placeholder="e.g. Blood group"
+            error={errors.label}
+            onChange={(event) => {
+              setValues((current) => ({ ...current, label: event.target.value }))
+              setErrors((current) => ({ ...current, label: undefined }))
             }}
+            data-autofocus
           />
-        )}
-        {values.type === 'FILE_UPLOAD' && (
-          <>
-            <FileUploadSettings
-              value={values.fileSettings}
-              errors={errors.file}
-              disabled={editing}
-              onChange={(fileSettings) => {
-                setValues((current) => ({ ...current, fileSettings }))
-                setErrors((current) => ({ ...current, file: undefined }))
+          {editing ? (
+            <Input label="Field type" value={typeName(field.type)} disabled help="The type can't be changed after a field is created." />
+          ) : (
+            <Select
+              label="Field type"
+              required
+              value={values.type}
+              options={typeOptions}
+              emptyLabel={allFull ? 'No free slots' : 'Choose a type'}
+              disabled={allFull}
+              error={errors.type}
+              help={
+                allFull
+                  ? 'Every field type is at its limit. To free a slot, archive a field and then clear it.'
+                  : typeOptions.some((option) => option.disabled)
+                    ? 'An archived field keeps its slot until it is cleared.'
+                    : `The type can't be changed later.${scope === 'collection' ? ' Collection fields can’t reference employees.' : ''}`
+              }
+              onChange={(event) => setType(event.target.value)}
+            />
+          )}
+          {takesOptions(values.type) && (
+            <OptionsEditor
+              rows={values.options}
+              error={errors.options}
+              onChange={(options) => {
+                setValues((current) => ({ ...current, options }))
+                setErrors((current) => ({ ...current, options: undefined }))
               }}
             />
-            {editing && <p className="-mt-2 mb-[18px] text-xs text-ink-2">File settings can't be changed after the field is created.</p>}
-          </>
-        )}
-        {values.type && <FieldPreview label={values.label} type={values.type} options={values.options} fileSettings={values.fileSettings} />}
+          )}
+          {values.type === 'FILE_UPLOAD' && (
+            <>
+              <FileUploadSettings
+                value={values.fileSettings}
+                errors={errors.file}
+                disabled={editing}
+                onChange={(fileSettings) => {
+                  setValues((current) => ({ ...current, fileSettings }))
+                  setErrors((current) => ({ ...current, file: undefined }))
+                }}
+              />
+              {editing && <p className="-mt-2 mb-[18px] text-xs text-ink-2">File settings can't be changed after the field is created.</p>}
+            </>
+          )}
+          {values.type && <FieldPreview label={values.label} type={values.type} options={values.options} fileSettings={values.fileSettings} />}
+        </div>
       </Drawer>
 
       {acknowledgement && (

@@ -10,6 +10,7 @@ import { useDebounce } from '../../../hooks/useDebounce.js'
 import { IconButton } from '../../../ui/buttons/IconButton.jsx'
 import { Avatar } from '../../../ui/data-display/Avatar.jsx'
 import { controlClass, FormField } from '../../../ui/inputs/FormField.jsx'
+import { SEARCH_MAX } from '../../../ui/inputs/SearchInput.jsx'
 import { cx } from '../../../utils/cx.js'
 import { formatPersonName, getInitials } from '../../../utils/getInitials.js'
 import { lookupEmployees } from '../employeeLookup.api.js'
@@ -104,6 +105,7 @@ export function EmployeePicker({ label, value, onChange, help, error, required, 
             ref={focusIfMoved}
             id={id}
             type="text"
+            maxLength={SEARCH_MAX}
             role="combobox"
             autoComplete="off"
             aria-expanded={open}

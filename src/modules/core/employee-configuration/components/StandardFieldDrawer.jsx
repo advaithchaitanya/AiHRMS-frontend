@@ -1,18 +1,14 @@
 /**
  * Purpose: Edit drawer for a standard employee field (V4.1 "Edit standard field"): the fixed field
- * name and type, the tenant's display label and a live preview. Saving sends only the label and
- * stays disabled, with the reason shown, until the backend allows renaming standard fields.
+ * name and type, the tenant's display label and a live preview. Saving sends only the label.
+ * Not offered while STANDARD_LABEL_EDITING_AVAILABLE is false.
  */
-import { Info } from 'lucide-react'
 import { useState } from 'react'
 import { fieldTypeLabel } from '../../../../shared/domain/fields/constants/fieldTypes.js'
 import { Input } from '../../../../shared/ui/inputs/Input.jsx'
 import { Drawer } from '../../../../shared/ui/overlays/Drawer.jsx'
-import { FIELD_LIMITS, fileSettingsFromConfig, STANDARD_LABEL_EDITING_AVAILABLE, updateStandardFieldLabel } from '../fieldConfiguration.api.js'
+import { FIELD_LIMITS, fileSettingsFromConfig, updateStandardFieldLabel } from '../fieldConfiguration.api.js'
 import { FieldPreview } from './FieldPreview.jsx'
-
-export const STANDARD_LABEL_REASON =
-  "Display labels for standard fields can't be saved yet: the backend keeps them fixed in this version. Saving turns on once the backend allows it."
 
 /**
  * @param {{ field: object, takenLabels: string[], onClose: () => void, onSaved: (label: string) => void }} props
@@ -23,11 +19,10 @@ export function StandardFieldDrawer({ field, takenLabels, onClose, onSaved }) {
   const [error, setError] = useState()
   const [formError, setFormError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
-  const blocked = !STANDARD_LABEL_EDITING_AVAILABLE
 
   async function handleSubmit(event) {
     event.preventDefault()
-    if (submitting || blocked) return
+    if (submitting) return
     const next = label.trim()
     let message
     if (!next) message = 'Enter a display label.'
@@ -57,7 +52,6 @@ export function StandardFieldDrawer({ field, takenLabels, onClose, onSaved }) {
       onClose={onClose}
       onSubmit={handleSubmit}
       submitting={submitting}
-      submitDisabled={blocked}
       dirty={label !== field.label}
       error={formError}
     >
@@ -77,12 +71,6 @@ export function StandardFieldDrawer({ field, takenLabels, onClose, onSaved }) {
         data-autofocus
       />
       <Input label="Field type" value={fieldTypeLabel(field.type, field.kind)} disabled help="Standard field types are fixed." />
-      {blocked && (
-        <p role="note" className="mb-[18px] flex items-start gap-2 rounded-md border border-line bg-canvas p-3 text-xs text-ink-2">
-          <Info aria-hidden="true" size={15} className="mt-px shrink-0 text-ink-3" />
-          {STANDARD_LABEL_REASON}
-        </p>
-      )}
       <FieldPreview label={label} type={field.type} options={field.options.map((option) => ({ label: option.label, isActive: option.active }))} fileSettings={fileSettingsFromConfig(field.fileUploadConfig)} />
     </Drawer>
   )
