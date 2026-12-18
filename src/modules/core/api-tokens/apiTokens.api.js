@@ -16,14 +16,14 @@ const PAGE_SIZE = 25
 export const TOKEN_SCOPES = [
   { value: 'read', label: 'Read' },
   { value: 'org:write', label: 'Change departments and designations' },
-  { value: 'employee:write', label: "Change employees' department, designation and manager, and add employees" },
+  { value: 'employee:write', label: "Change employees' department, designation and manager" },
   { value: 'employee:status', label: "Change employees' status" },
   { value: 'fields:write', label: 'Change employee fields' },
   { value: 'collections:write', label: 'Change collection categories and fields' },
 ]
 
 /** The write scopes the backend accepts for new tokens. Add one only when the backend offers it (with its tools). */
-export const OFFERED_WRITE_SCOPES = ['org:write', 'fields:write', 'collections:write']
+export const OFFERED_WRITE_SCOPES = ['org:write', 'employee:write', 'fields:write', 'collections:write']
 
 /** A short summary of a token's scopes for the list: "Read only", or "Read and change" plus what. */
 export function describeScopes(scopes) {
