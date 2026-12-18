@@ -48,17 +48,24 @@ function localMidnight(text, addDays = 0) {
 }
 
 /**
- * GET /audit-logs?action=&entityType=&channel=&actorId=&from=&to=&page=&pageSize= → { items, total, pageSize },
+ * GET /audit-logs?action=&entityType=&channel=&actorId=&tokenId=&changesOnly=&from=&to=&page=&pageSize= → { items, total, pageSize },
  * newest first. Items: { id, action, entityType, actor: { id, code, name } | null, channel, token: { id, name } | null,
  * description, createdAt }, without the values.
- * @param {{ action?: string, entityType?: string, channel?: string, actorId?: string, from?: string, to?: string }} filters
- *   from, to: local days, both included.
+ * @param {{ action?: string, entityType?: string, channel?: string, actorId?: string, tokenId?: string, changesOnly?: boolean,
+ *   from?: string, to?: string }} filters  from, to: local days, both included. changesOnly: leave out what AI clients only read.
  */
-export async function listAuditLogs({ from, to, ...filters }, page = 1, signal) {
+export async function listAuditLogs({ from, to, changesOnly, ...filters }, page = 1, signal) {
   if (!AUDIT_AVAILABLE) return endpointUnavailable('The audit log')
-  const query = { ...filters, from: from && localMidnight(from), to: to && localMidnight(to, 1), page, pageSize: PAGE_SIZE }
+  const query = { ...filters, changesOnly: changesOnly || undefined, from: from && localMidnight(from), to: to && localMidnight(to, 1), page, pageSize: PAGE_SIZE }
   const { data, meta } = await http.get(`/audit-logs${toQueryString(query)}`, { signal })
   return { items: data, total: meta.total, pageSize: PAGE_SIZE }
+}
+
+/** GET /audit-logs/tokens → [{ id, name }]: every token the log names, by name. For the Token filter. */
+export async function listAuditTokens(signal) {
+  if (!AUDIT_AVAILABLE) return endpointUnavailable('The audit log')
+  const { data } = await http.get('/audit-logs/tokens', { signal })
+  return data.map((token) => ({ id: token.id, name: token.name }))
 }
 
 /**

@@ -1,7 +1,10 @@
 /**
  * Purpose: One audit entry in full: when, who, from where, and the values before and after. A cleared field
- * lists the copy of its removed values, page by page.
+ * lists the copy of its removed values, page by page. An AI client's entry links to its token (only the signed-in
+ * administrator's own; another's is shown by name) and to the Allow AI changes switch: links only, no actions.
  */
+import { Link } from 'react-router'
+import { useSession } from '../../../auth/useSession.js'
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery.js'
 import { Button } from '../../../shared/ui/buttons/Button.jsx'
 import { DataTable } from '../../../shared/ui/data-display/DataTable.jsx'
@@ -11,6 +14,7 @@ import { ErrorState } from '../../../shared/ui/feedback/ErrorState.jsx'
 import { LoadingSpinner } from '../../../shared/ui/feedback/LoadingSpinner.jsx'
 import { Modal } from '../../../shared/ui/overlays/Modal.jsx'
 import { formatDateTime } from '../../../shared/utils/formatDate.js'
+import { CORE_PATHS } from '../paths.js'
 import { ACTIONS, CHANNELS, getAuditLog, RECORD_TYPES } from './audit.api.js'
 import { changeRows, keyLabel, recordName, valueLines } from './auditValues.js'
 import { browserName } from './userAgent.js'
@@ -35,6 +39,31 @@ function Detail({ label, children }) {
   )
 }
 
+const linkClass = 'text-primary hover:text-primary-hover hover:underline'
+
+/** Where an AI client's entry leads: its token, if it is the viewer's own, and the switch that allows AI changes. */
+function AiClientLinks({ entry, viewerId }) {
+  if (entry.channel !== 'MCP') return null
+  const own = entry.token && entry.actor?.id === viewerId
+  return (
+    <div className="sm:col-span-2">
+      <Detail label="AI client access">
+        <span className="flex flex-wrap gap-x-4 gap-y-1">
+          {own && (
+            <Link className={linkClass} to={`${CORE_PATHS.apiTokens}?token=${encodeURIComponent(entry.token.id)}`}>
+              Open the token "{entry.token.name}"
+            </Link>
+          )}
+          <Link className={linkClass} to={CORE_PATHS.organization}>
+            Allow AI changes switch
+          </Link>
+        </span>
+        {entry.token && !own && <span className="mt-1 block text-xs text-ink-2">The token belongs to another administrator, so only its name is shown.</span>}
+      </Detail>
+    </div>
+  )
+}
+
 function Changes({ entry }) {
   const rows = changeRows(entry)
   if (rows.length === 0) return null
@@ -55,6 +84,7 @@ function Changes({ entry }) {
 
 /** @param {{ id: string, title: string, onClose: () => void }} props  title: the entry's description */
 export function AuditEntryDialog({ id, title, onClose }) {
+  const { user } = useSession()
   // The query pages through the values of a cleared field; every other entry is one page.
   const query = usePagedQuery(
     async (page, signal) => {
@@ -79,6 +109,7 @@ export function AuditEntryDialog({ id, title, onClose }) {
           <Detail label="Through">{entry.token ? `${CHANNELS.MCP}, with the token "${entry.token.name}"` : (CHANNELS[entry.channel] ?? 'Not recorded')}</Detail>
           <Detail label="IP address">{entry.ipAddress ?? 'Not recorded'}</Detail>
           <Detail label="Browser or app">{entry.userAgent ? <span title={entry.userAgent}>{browserName(entry.userAgent)}</span> : 'Not recorded'}</Detail>
+          <AiClientLinks entry={entry} viewerId={user?.id} />
           {changedFields?.length > 0 && (
             <div className="sm:col-span-2">
               <Detail label="Changed fields">{changedFields.map((key) => keyLabel(key, entry.names)).join(', ')}</Detail>

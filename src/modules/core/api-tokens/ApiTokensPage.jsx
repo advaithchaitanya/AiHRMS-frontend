@@ -1,9 +1,11 @@
 /**
  * Purpose: The administrator's own API tokens: list (with what each may do), create and revoke. A new token is
- * shown once and lives only in this page's state until that dialog closes.
+ * shown once and lives only in this page's state until that dialog closes. ?token=<id> (a link from the audit log)
+ * marks that token and also lists revoked ones.
  */
 import { Ban, KeySquare, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { APP_PATHS } from '../../../app/config/appPaths.js'
 import { usePagedQuery } from '../../../shared/hooks/usePagedQuery.js'
 import { Button } from '../../../shared/ui/buttons/Button.jsx'
@@ -27,8 +29,22 @@ const STATUS = {
   revoked: { label: 'Revoked', tone: 'neutral' },
 }
 
-const columns = [
-  { key: 'name', header: 'Name', className: 'min-w-40 font-medium text-ink', render: (row) => <span className="[overflow-wrap:anywhere]">{row.name}</span> },
+const columnsFor = (markedId) => [
+  {
+    key: 'name',
+    header: 'Name',
+    className: 'min-w-40 font-medium text-ink',
+    render: (row) => (
+      <>
+        <span className="[overflow-wrap:anywhere]">{row.name}</span>
+        {row.id === markedId && (
+          <Tag tone="primary" className="ml-2">
+            From the audit log
+          </Tag>
+        )}
+      </>
+    ),
+  },
   { key: 'access', header: 'Access', className: 'min-w-32', render: (row) => describeScopes(row.scopes) },
   { key: 'status', header: 'Status', render: (row) => <Tag tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Tag> },
   { key: 'created', header: 'Created', className: 'whitespace-nowrap', render: (row) => formatDate(row.createdAt) },
@@ -68,7 +84,9 @@ function RevokeDialog({ token, onClose, onRevoked }) {
 
 export function ApiTokensPage() {
   const toast = useToast()
-  const [includeRevoked, setIncludeRevoked] = useState(false)
+  const [params] = useSearchParams()
+  const markedId = params.get('token')
+  const [includeRevoked, setIncludeRevoked] = useState(Boolean(markedId))
   const [version, setVersion] = useState(0)
   const [creating, setCreating] = useState(false)
   const [newToken, setNewToken] = useState(null) // the token itself, only while it is shown
@@ -99,7 +117,7 @@ export function ApiTokensPage() {
         caption="API tokens"
         query={query}
         columns={[
-          ...columns,
+          ...columnsFor(markedId),
           actionsColumn((row) =>
             row.status === 'revoked' ? null : (
               <Button size="sm" icon={Ban} aria-label={`Revoke ${row.name}`} onClick={() => setRevoking(row)}>
