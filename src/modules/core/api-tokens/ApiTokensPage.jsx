@@ -1,6 +1,6 @@
 /**
- * Purpose: The administrator's own read-only API tokens: list, create and revoke. A new token is shown once
- * and lives only in this page's state until that dialog closes.
+ * Purpose: The administrator's own API tokens: list (with what each may do), create and revoke. A new token is
+ * shown once and lives only in this page's state until that dialog closes.
  */
 import { Ban, KeySquare, Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -18,7 +18,7 @@ import { SecretDialog } from '../../../shared/ui/overlays/SecretDialog.jsx'
 import { formatDate, formatDateTime } from '../../../shared/utils/formatDate.js'
 import { actionsColumn } from '../components/recordColumns.jsx'
 import { CORE_PATHS } from '../paths.js'
-import { API_TOKENS_AVAILABLE, listApiTokens, revokeApiToken } from './apiTokens.api.js'
+import { API_TOKENS_AVAILABLE, describeScopes, listApiTokens, revokeApiToken } from './apiTokens.api.js'
 import { CreateTokenDrawer } from './CreateTokenDrawer.jsx'
 
 const STATUS = {
@@ -29,6 +29,7 @@ const STATUS = {
 
 const columns = [
   { key: 'name', header: 'Name', className: 'min-w-40 font-medium text-ink', render: (row) => <span className="[overflow-wrap:anywhere]">{row.name}</span> },
+  { key: 'access', header: 'Access', className: 'min-w-32', render: (row) => describeScopes(row.scopes) },
   { key: 'status', header: 'Status', render: (row) => <Tag tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Tag> },
   { key: 'created', header: 'Created', className: 'whitespace-nowrap', render: (row) => formatDate(row.createdAt) },
   { key: 'expires', header: 'Expires', className: 'whitespace-nowrap', render: (row) => formatDate(row.expiresAt) },

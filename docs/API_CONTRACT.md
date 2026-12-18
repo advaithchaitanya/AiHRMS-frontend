@@ -90,9 +90,9 @@ Routes without `/core` are the backend's general API: camelCase, the result in `
 
 ### Organization details
 
-`GET /organisation` returns `{ data: { id, name, code, status, createdAt, revision } }`, with `status` `ACTIVE` or `SUSPENDED`.
+`GET /organisation` returns `{ data: { id, name, code, status, aiChangesAllowed, createdAt, revision } }`, with `status` `ACTIVE` or `SUSPENDED` and `aiChangesAllowed` ("Allow AI changes") `false` by default.
 
-`PATCH /organisation { revision, name }` changes the name (1–255 characters, one line) and returns the same. The code and status can't be changed. 409: the name, logo or banner changed since `revision` was read (they share one `revision`); nothing is saved. The header's name comes from `GET /auth/session`, so the session is loaded again after a save.
+`PATCH /organisation { revision, name?, aiChangesAllowed? }` (at least one) changes the name (1–255 characters, one line) and/or whether AI clients may change data, and returns the same. Only an administrator signed in to the portal can change `aiChangesAllowed`; API tokens are refused. The code and status can't be changed. 409: the name, logo or banner changed since `revision` was read (they share one `revision`); nothing is saved. The header's name comes from `GET /auth/session`, so the session is loaded again after a save.
 
 ### Departments
 
@@ -440,7 +440,7 @@ Read-only access for AI clients, on the backend's `/mcp` address only. General A
 | Request | Body | Answer |
 |---|---|---|
 | `GET /api-tokens?includeRevoked=&page=&pageSize=` | | `[{ id, name, scopes, createdAt, expiresAt, lastUsedAt, revokedAt }]` and `meta`, newest first |
-| `POST /api-tokens` | `{ name (1–100), scopes: ["read"], expiresInDays: 1–365 }` | the same plus `token` |
+| `POST /api-tokens` | `{ name (1–100), scopes: ["read", ...write scopes], expiresInDays: 1–365 }`; write scopes (`org:write`, `employee:write`, `employee:status`, `fields:write`, `collections:write`) are accepted only once the backend offers them (none yet) | the same plus `token` |
 | `POST /api-tokens/:id/revoke` | | works at once and for good; already revoked → unchanged |
 
 - `token` is in the create answer only. The UI shows it once, keeps it in component state until that dialog closes, and never stores it.
