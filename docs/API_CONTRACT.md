@@ -440,7 +440,7 @@ Read-only access for AI clients, on the backend's `/mcp` address only. General A
 | Request | Body | Answer |
 |---|---|---|
 | `GET /api-tokens?includeRevoked=&page=&pageSize=` | | `[{ id, name, scopes, createdAt, expiresAt, lastUsedAt, revokedAt }]` and `meta`, newest first |
-| `POST /api-tokens` | `{ name (1–100), scopes: ["read", ...write scopes], expiresInDays: 1–365 }`; write scopes (`org:write`, `employee:write`, `employee:status`, `fields:write`, `collections:write`) are accepted only once the backend offers them (none yet) | the same plus `token` |
+| `POST /api-tokens` | `{ name (1–100), scopes: ["read", ...write scopes], expiresInDays: 1–365 }`; write scopes (`org:write`, `employee:write`, `employee:status`, `fields:write`, `collections:write`) are accepted only once the backend offers them (now `org:write`) | the same plus `token` |
 | `POST /api-tokens/:id/revoke` | | works at once and for good; already revoked → unchanged |
 
 - `token` is in the create answer only. The UI shows it once, keeps it in component state until that dialog closes, and never stores it.

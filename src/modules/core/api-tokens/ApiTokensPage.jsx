@@ -82,7 +82,7 @@ export function ApiTokensPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Home', to: APP_PATHS.home }, { label: 'Setup', to: CORE_PATHS.setup }, { label: 'API tokens' }]}
         title="API tokens"
-        description="Read-only access for AI clients, such as Claude Code. You see only your own tokens, and changing your password revokes them all."
+        description="Access for AI clients, such as Claude Code: read-only unless you let a token make changes. You see only your own tokens, and changing your password revokes them all."
       />
 
       <div className="mt-6 mb-3.5 flex flex-wrap items-center justify-between gap-3">
