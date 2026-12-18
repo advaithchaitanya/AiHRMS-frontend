@@ -1,11 +1,10 @@
 /**
- * Purpose: The department and designation selects of an employee. Loads both lists, offers only
- * designations that fit the chosen department, and clears one that no longer fits, saying so.
+ * Purpose: The department and designation selects of an employee. Loads both lists; designations are
+ * company-wide, so any designation goes with any department.
  */
-import { useState } from 'react'
 import { useSession } from '../../../../auth/useSession.js'
 import { isUnavailable } from '../../../../shared/api/apiError.js'
-import { isDesignationCompatible, lookupDepartments, lookupDesignations } from '../../../../shared/domain/organization/organizationLookup.api.js'
+import { lookupDepartments, lookupDesignations } from '../../../../shared/domain/organization/organizationLookup.api.js'
 import { useApiQuery } from '../../../../shared/hooks/useApiQuery.js'
 import { Select } from '../../../../shared/ui/inputs/Select.jsx'
 import { LoadFailed } from '../../components/LoadFailed.jsx'
@@ -34,29 +33,16 @@ export function PlacementFields({ labels, value, current, errors, onChange }) {
   const { tenant } = useSession()
   const departments = useApiQuery((signal) => lookupDepartments(signal), ['departments-lookup', tenant?.id])
   const designations = useApiQuery((signal) => lookupDesignations(signal), ['designations-lookup', tenant?.id])
-  const [note, setNote] = useState(null)
   const { departmentId, designationId } = value
   const noun = { department: labels.department.toLowerCase(), designation: labels.designation.toLowerCase() }
 
   const departmentOptions = withCurrent((departments.data ?? []).map((item) => ({ value: item.id, label: item.name })), current?.department, departments)
-  const fitting = (designations.data ?? []).filter((item) => !departmentId || isDesignationCompatible(item, departmentId))
   const designationOptions = withCurrent(
-    fitting.map((item) => ({ value: item.id, label: item.departmentId ? item.name : `${item.name} (any ${noun.department})` })),
+    (designations.data ?? []).map((item) => ({ value: item.id, label: item.name })),
     designationId === current?.designation?.id ? current?.designation : null,
     designations,
   )
 
-  function changeDepartment(id) {
-    const chosen = designations.data?.find((item) => item.id === designationId)
-    const clears = Boolean(chosen) && !isDesignationCompatible(chosen, id)
-    setNote(clears ? `${chosen.name} was cleared because it belongs to a different ${noun.department}.` : null)
-    onChange({ departmentId: id, designationId: clears ? '' : designationId })
-  }
-
-  function changeDesignation(id) {
-    setNote(null)
-    onChange({ departmentId, designationId: id })
-  }
 
   // An employee who already has one can only move to another one.
   const emptyLabel = (key, selected) => {
@@ -76,7 +62,7 @@ export function PlacementFields({ labels, value, current, errors, onChange }) {
         help={lookupHelp(departments, noun.department)}
         value={departmentId}
         error={errors.departmentId}
-        onChange={(event) => changeDepartment(event.target.value)}
+        onChange={(event) => onChange({ departmentId: event.target.value, designationId })}
       />
       <Select
         label={labels.designation}
@@ -84,10 +70,10 @@ export function PlacementFields({ labels, value, current, errors, onChange }) {
         emptyLabel={emptyLabel('designation', designationId)}
         options={designationOptions}
         disabled={disabled}
-        help={note ?? lookupHelp(designations, noun.designation) ?? (departmentId ? `Showing ${noun.designation}s that fit this ${noun.department}.` : undefined)}
+        help={lookupHelp(designations, noun.designation)}
         value={designationId}
         error={errors.designationId}
-        onChange={(event) => changeDesignation(event.target.value)}
+        onChange={(event) => onChange({ departmentId, designationId: event.target.value })}
       />
     </>
   )

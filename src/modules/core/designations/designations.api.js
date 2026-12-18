@@ -1,6 +1,6 @@
 /**
  * Purpose: Designation requests (docs/API_CONTRACT.md §4), normalized to
- * { id, name, description, department, archivedAt, archivedBy }. A designation is a job title, not an access role.
+ * { id, name, description, archivedAt, archivedBy }. A designation is a company-wide job title, not an access role.
  *
  * BACKEND STATUS: served by nxt_hrms_backend, so DESIGNATIONS_AVAILABLE is true. Listing, creating and
  * editing use the portal routes (/core/designations, snake_case); the archive uses the general routes
@@ -22,7 +22,6 @@ function normalizeDesignation(item) {
     id: item.id,
     name: item.name ?? '',
     description: item.description ?? '',
-    department: item.department?.id ? { id: item.department.id, name: item.department.name ?? '' } : null,
     archivedAt: item.archivedAt ?? null,
     archivedBy: item.archivedBy?.name ?? null,
   }
@@ -42,9 +41,9 @@ export async function listArchivedDesignations({ search = '', page = 1, pageSize
   return { items: data.map(normalizeDesignation), total: meta.total, pageSize }
 }
 
-const WIRE_KEYS = { name: 'name', description: 'description', departmentId: 'department_id' }
+const WIRE_KEYS = { name: 'name', description: 'description' }
 
-/** @param {{ name?: string, description?: string|null, departmentId?: string|null }} values  a key left out isn't sent */
+/** @param {{ name?: string, description?: string|null }} values  a key left out isn't sent */
 const toPayload = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [WIRE_KEYS[key], value]))
 
 /** POST /core/designations — 201; 400 VALIDATION_ERROR; 409 CONFLICT (name taken). */

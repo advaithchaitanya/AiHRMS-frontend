@@ -30,8 +30,6 @@ const VIEWS = [
   { value: 'archived', label: 'Archived', icon: Archive },
 ]
 
-const departmentColumn = { key: 'department', header: 'Department', render: (row) => row.department?.name ?? <span className="text-ink-2">Any department</span> }
-
 function DesignationsTable({ archived, search, version, onEdit, onArchive, onRestore }) {
   const query = usePagedQuery(
     (page, signal) => (archived ? listArchivedDesignations : listDesignations)({ search, page }, signal),
@@ -42,7 +40,6 @@ function DesignationsTable({ archived, search, version, onEdit, onArchive, onRes
   const columns = archived
     ? [
         nameColumn('Designation'),
-        departmentColumn,
         archivedColumn,
         actionsColumn((row) => (
           <Button size="sm" icon={ArchiveRestore} aria-label={`Restore ${row.name}`} onClick={() => onRestore(row)}>
@@ -52,7 +49,6 @@ function DesignationsTable({ archived, search, version, onEdit, onArchive, onRes
       ]
     : [
         nameColumn('Designation'),
-        departmentColumn,
         actionsColumn((row) => (
           <>
             <IconButton icon={Pencil} size={16} label={`Edit ${row.name}`} onClick={() => onEdit(row)} />

@@ -76,7 +76,7 @@ Session body:
 ## 2. Differences settled with the backend
 
 1. **Sign-in** uses the office email, which is unique across all companies.
-2. **Designation and department:** `designation.department_id` is optional; null fits any department.
+2. **Designations are company-wide** (since 2026-12-18): a designation has no department, and any designation goes with any department.
 3. **Setup progress** is stored per company (§7).
 4. **Decimal fields** aren't offered: the configuration endpoint leaves them out.
 
@@ -136,10 +136,10 @@ No DELETE endpoint.
 | Action | Method and path | Request | Success |
 |---|---|---|---|
 | List or search | `GET /core/designations?search=&page=&page_size=` | as for departments | `{ items: Designation[], total, page, page_size }` |
-| Create | `POST /core/designations` | `{ name, description, department_id }` | 201 `Designation` |
+| Create | `POST /core/designations` | `{ name, description }` (`department_id` → 400) | 201 `Designation` |
 | Update | `PATCH /core/designations/:id` | same | 200 `Designation` |
 
-`Designation = { "id", "name", "description", "department": { "id", "name" } | null }`. A designation without a department fits any department. No DELETE endpoint.
+`Designation = { "id", "name", "description" }`. Designations are company-wide. No DELETE endpoint.
 
 The archived list, the check, archive and restore work as for departments, under `/designations`. Only employees can be moved (`reassignEmployeesTo`), and restore can only fail with `NAME_TAKEN` or `NOT_ARCHIVED`.
 
@@ -149,10 +149,7 @@ The archived list, the check, archive and restore work as for departments, under
 
 ### Designation lookup (Add employee)
 
-`GET /core/lookups/designations` returns `{ items: [{ id, name, department_id }] }`, holding every designation of the tenant sorted by name.
-
-- `department_id` is null for a designation that fits any department.
-- The Add employee form shows only designations whose `department_id` is null or equals the chosen department, and clears an incompatible choice when the department changes.
+`GET /core/lookups/designations` returns `{ items: [{ id, name }] }`, holding every designation of the tenant sorted by name. The employee forms offer every designation, whatever the department.
 
 ## 5. Employee lookup
 
@@ -326,7 +323,7 @@ Rules the backend must enforce (the frontend checks the same things first, but c
 - **Email:** `office_email` is required, a valid address, at most 254 characters. It must be unique (409 `CONFLICT` with `details.fields.office_email`). The scope depends on §2.1: global if email sign-in is approved, otherwise per tenant.
 - **Department and designation:**
   - Both are required and must belong to the session's tenant; IDs from other tenants answer like unknown IDs (400 with a field error).
-  - The designation's department must be null or equal `department_id`, otherwise 400 with `details.fields.designation_id`.
+  - Any designation goes with any department.
 - **Password:**
   - At least 12 characters and at most 72 bytes (bcrypt's limit), with no leading or trailing spaces, and not equal to the email or code.
   - It is hashed with the existing `src/utils/password.js` (bcrypt, cost from `BCRYPT_ROUNDS`) into `employee.password_hash`.
