@@ -445,12 +445,13 @@ Read-only access for AI clients, on the backend's `/mcp` address only. General A
 
 ## 12. Audit log
 
-Read only, `{ data }`.
+Read only, except the revert of an AI client's change; `{ data }`.
 
 - `GET /audit-logs?action=&entityType=&channel=UI|MCP&actorId=&tokenId=&changesOnly=true&from=&to=&page=&pageSize=` → `[{ id, action, entityType, entityId, actorType, actor: { id, code, name } | null, channel, token: { id, name } | null, description, createdAt }]` and `meta`, newest first. `from` is included and `to` is not; both need a time zone. The UI sends the local midnights around the chosen days. `tokenId`: entries made with that token. `changesOnly=true` leaves out TOOL_CALL entries (what AI clients only read); the UI's "Changes only" switch.
 - `GET /audit-logs/tokens` → `[{ id, name }]` by name: every token the log names, other administrators' included. The options of the Token filter.
 - An AI client's entry (`channel` MCP) links to the Allow AI changes switch (Organization details) and, if `actor.id` is the signed-in administrator (the token's owner), to `/setup/api-tokens?token=<id>`, which marks that token and lists revoked ones too. Another administrator's token is shown by name only. These are links, not actions.
 - `GET /audit-logs/:id?page=&pageSize=` → the same plus `oldValues`, `newValues`, `names`, `valuesPage`, `ipAddress`, `userAgent`. `names` says what the ids and internal keys in the values stand for (`{ records: { <id>: { name, code? } }, fields: { <slot>: label }, category, options: [{ key, label }] }`); the UI shows those instead. For CLEAR, `oldValues.values` is one page of `{ rowId, value }` and `valuesPage` is `{ page, pageSize, total }`; otherwise `valuesPage` is null.
+- `GET /audit-logs/:id/revert` → `{ preview, allowed, blockers: [{ code, message }], revert: { action: 'ARCHIVE' | 'UPDATE', changes: [{ key, from, to }] }, effects, version }`; nothing saved. `POST /audit-logs/:id/revert { version }` (the preview's) → `{ revertedAuditLogId, revertAuditLogId }`, 409 if anything changed since. Only an AI client's (MCP) create or update of a department, designation, field or collection category; the entry dialog offers "Revert this change…" only for those, and links an AI client's archive or restore to the archived view. The revert's own entry is "Reverted AI change: …", done by the administrator.
 - Personal values aren't recorded, except the copy kept when a field is cleared. File names never are: a file is `{ id, type, size }`, and the UI shows type and size only.
 
 ## 13. Not yet specified (frontend screens deferred)

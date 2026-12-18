@@ -2,6 +2,8 @@
  * Purpose: One audit entry in full: when, who, from where, and the values before and after. A cleared field
  * lists the copy of its removed values, page by page. An AI client's entry links to its token (only the signed-in
  * administrator's own; another's is shown by name) and to the Allow AI changes switch: links only, no actions.
+ * An AI client's create or update offers Revert (RevertDialog, opened by the page); its archive or restore links to
+ * the archived view.
  */
 import { Link } from 'react-router'
 import { useSession } from '../../../auth/useSession.js'
@@ -15,7 +17,7 @@ import { LoadingSpinner } from '../../../shared/ui/feedback/LoadingSpinner.jsx'
 import { Modal } from '../../../shared/ui/overlays/Modal.jsx'
 import { formatDateTime } from '../../../shared/utils/formatDate.js'
 import { CORE_PATHS } from '../paths.js'
-import { ACTIONS, CHANNELS, getAuditLog, RECORD_TYPES } from './audit.api.js'
+import { ACTIONS, CHANNELS, getAuditLog, linksToArchive, offersRevert, RECORD_TYPES } from './audit.api.js'
 import { changeRows, keyLabel, recordName, valueLines } from './auditValues.js'
 import { browserName } from './userAgent.js'
 
@@ -41,6 +43,14 @@ function Detail({ label, children }) {
 
 const linkClass = 'text-primary hover:text-primary-hover hover:underline'
 
+const ARCHIVED_VIEWS = {
+  department: { to: `${CORE_PATHS.departments}?view=archived`, label: 'Archived departments' },
+  designation: { to: `${CORE_PATHS.designations}?view=archived`, label: 'Archived designations' },
+  employee_field_config: { to: `${CORE_PATHS.employeeFields}?fields=archived`, label: 'Archived employee fields' },
+  employee_collection_config: { to: `${CORE_PATHS.collectionFields}?fields=archived`, label: 'Archived collection fields' },
+  employee_collection_category: { to: `${CORE_PATHS.collectionFields}?view=archived`, label: 'Archived collection categories' },
+}
+
 /** Where an AI client's entry leads: its token, if it is the viewer's own, and the switch that allows AI changes. */
 function AiClientLinks({ entry, viewerId }) {
   if (entry.channel !== 'MCP') return null
@@ -57,6 +67,11 @@ function AiClientLinks({ entry, viewerId }) {
           <Link className={linkClass} to={CORE_PATHS.organization}>
             Allow AI changes switch
           </Link>
+          {linksToArchive(entry) && (
+            <Link className={linkClass} to={ARCHIVED_VIEWS[entry.entityType].to}>
+              {ARCHIVED_VIEWS[entry.entityType].label}
+            </Link>
+          )}
         </span>
         {entry.token && !own && <span className="mt-1 block text-xs text-ink-2">The token belongs to another administrator, so only its name is shown.</span>}
       </Detail>
@@ -82,8 +97,11 @@ function Changes({ entry }) {
   )
 }
 
-/** @param {{ id: string, title: string, onClose: () => void }} props  title: the entry's description */
-export function AuditEntryDialog({ id, title, onClose }) {
+/**
+ * @param {{ id: string, title: string, onClose: () => void, onRevert: (entry: object) => void }} props
+ *   title: the entry's description. onRevert: opens the revert of this entry (loaded in full).
+ */
+export function AuditEntryDialog({ id, title, onClose, onRevert }) {
   const { user } = useSession()
   // The query pages through the values of a cleared field; every other entry is one page.
   const query = usePagedQuery(
@@ -140,7 +158,8 @@ export function AuditEntryDialog({ id, title, onClose }) {
   return (
     <Modal title={title} onClose={onClose} className="sm:max-w-3xl [&>h2]:[overflow-wrap:anywhere]">
       <div className="my-4 max-h-[68vh] overflow-auto">{content}</div>
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        {entry && offersRevert(entry) && <Button onClick={() => onRevert(entry)}>Revert this change…</Button>}
         <Button variant="primary" onClick={onClose}>
           Close
         </Button>

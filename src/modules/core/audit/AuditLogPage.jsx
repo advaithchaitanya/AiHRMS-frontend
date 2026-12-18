@@ -1,6 +1,7 @@
 /**
  * Purpose: The audit log, read only: who did what and when, newest first, with filters by action, record
- * type, person, channel, token and days, and a switch that hides what AI clients only read. An entry opens with its full details.
+ * type, person, channel, token and days, and a switch that hides what AI clients only read. An entry opens with its full details;
+ * an AI client's change can be reverted from there.
  */
 import { ScrollText, X } from 'lucide-react'
 import { useState } from 'react'
@@ -17,15 +18,19 @@ import { PageHeader } from '../../../shared/ui/layout/PageHeader.jsx'
 import { BackButton } from '../../../shared/ui/navigation/BackButton.jsx'
 import { formatDateTime } from '../../../shared/utils/formatDate.js'
 import { CORE_PATHS } from '../paths.js'
+import { useToast } from '../../../shared/ui/feedback/ToastProvider.jsx'
 import { ACTIONS, CHANNELS, listAuditLogs, listAuditTokens, RECORD_TYPES } from './audit.api.js'
 import { AuditEntryDialog } from './AuditEntryDialog.jsx'
+import { RevertDialog } from './RevertDialog.jsx'
 
 const NO_FILTERS = { action: '', entityType: '', channel: '', tokenId: '', changesOnly: false, person: null, from: '', to: '' }
 const toOptions = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }))
 
 export function AuditLogPage() {
   const [filters, setFilters] = useState(NO_FILTERS)
+  const toast = useToast()
   const [opened, setOpened] = useState(null)
+  const [reverting, setReverting] = useState(null) // the entry in full
   const { person, from, to, ...rest } = filters
   const reversed = Boolean(from && to && from > to)
   const active = reversed ? { ...rest, actorId: person?.id } : { ...rest, actorId: person?.id, from, to }
@@ -120,7 +125,28 @@ export function AuditLogPage() {
         empty={<EmptyState icon={ScrollText} title={filtered ? 'No matching entries' : 'No entries yet'} description={filtered ? 'Try fewer or other filters.' : 'Changes and sign-ins appear here.'} />}
       />
 
-      {opened && <AuditEntryDialog id={opened.id} title={opened.description} onClose={() => setOpened(null)} />}
+      {opened && (
+        <AuditEntryDialog
+          id={opened.id}
+          title={opened.description}
+          onClose={() => setOpened(null)}
+          onRevert={(entry) => {
+            setOpened(null)
+            setReverting(entry)
+          }}
+        />
+      )}
+      {reverting && (
+        <RevertDialog
+          entry={reverting}
+          onClose={() => setReverting(null)}
+          onReverted={() => {
+            setReverting(null)
+            query.reload()
+            toast.show('Change reverted.')
+          }}
+        />
+      )}
     </>
   )
 }

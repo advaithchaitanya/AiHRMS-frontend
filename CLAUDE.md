@@ -85,7 +85,7 @@ docs/UI_REWORK.md             requirements that wait for the UI rework
   - Field forms: `FieldInput` with `shared/domain/fields/utils/fieldFormValues.js` edits any configured field. `fieldProblems()` checks a form and `changedValues()` gives the `values` and `field_versions` to send.
   - Files: `FileInput` picks them, `fileRules.js` holds the limits, `FieldFiles` views and downloads. Put the `File` itself in the request body: `httpClient` sends any body that holds one as form-data. Leaving a stored file out of a field's list deletes it for good.
   - Collection records (`modules/core/employees/records/`): `CollectionRecords` lists, adds, edits, archives and restores the records of one category, as cards or as a table. Each record has its own `revision`.
-  - Audit log (`modules/core/audit/`, read only) and the administrator's own API tokens (`modules/core/api-tokens/`). Secrets that are shown once (temporary password, new token) go through `SecretDialog` and live in component state only. Never show a file name in the audit log.
+  - Audit log (`modules/core/audit/`: read only, with a Changes only switch and a Token filter; an AI client's create or update of a department, designation, field or category can be reverted through `RevertDialog`, which always previews first) and the administrator's own API tokens (`modules/core/api-tokens/`). Secrets that are shown once (temporary password, new token) go through `SecretDialog` and live in component state only. Never show a file name in the audit log.
   - Every `*_AVAILABLE` flag is true except standard label editing.
 - **Deferred:**
   - Bulk import and export.

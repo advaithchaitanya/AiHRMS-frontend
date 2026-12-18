@@ -1,6 +1,6 @@
 /**
- * Purpose: Requests for the audit log (docs/API_CONTRACT.md §12), read only, and the names of its actions,
- * record types and channels. Entries never hold passwords, tokens or file names.
+ * Purpose: Requests for the audit log (docs/API_CONTRACT.md §12), and the names of its actions, record types and
+ * channels. Read only, except the revert of an AI client's change. Entries never hold passwords, tokens or file names.
  *
  * BACKEND STATUS: served by nxt_hrms_backend (/audit-logs, general API in { data }).
  */
@@ -41,6 +41,14 @@ export const RECORD_TYPES = Object.freeze({
 
 export const CHANNELS = Object.freeze({ UI: 'Portal', MCP: 'AI client' })
 
+/** The record types whose AI client changes can be reverted; their archive views, for archive and restore entries. */
+const REVERTIBLE = Object.freeze(['department', 'designation', 'employee_field_config', 'employee_collection_config', 'employee_collection_category'])
+
+/** An AI client's create or update of a department, designation, field or category: it offers Revert. The server decides. */
+export const offersRevert = (entry) => entry.channel === 'MCP' && ['CREATE', 'UPDATE'].includes(entry.action) && REVERTIBLE.includes(entry.entityType)
+/** An AI client's archive or restore of one of those: it links to the archived view instead. */
+export const linksToArchive = (entry) => entry.channel === 'MCP' && ['ARCHIVE', 'RESTORE'].includes(entry.action) && REVERTIBLE.includes(entry.entityType)
+
 /** Midnight of a "YYYY-MM-DD" in the viewer's time zone, moved by whole days. */
 function localMidnight(text, addDays = 0) {
   const [year, month, day] = text.split('-').map(Number)
@@ -76,5 +84,22 @@ export async function listAuditTokens(signal) {
 export async function getAuditLog(id, page = 1, signal) {
   if (!AUDIT_AVAILABLE) return endpointUnavailable('The audit log')
   const { data } = await http.get(`/audit-logs/${encodeURIComponent(id)}${toQueryString({ page, pageSize: PAGE_SIZE })}`, { signal })
+  return data
+}
+
+/**
+ * GET /audit-logs/:id/revert → what a revert of an AI client's change would do, nothing saved:
+ * { allowed, blockers: [{ code, message }], revert: { action: 'ARCHIVE' | 'UPDATE', changes: [{ key, from, to }] }, effects, version }
+ */
+export async function previewRevert(id, signal) {
+  if (!AUDIT_AVAILABLE) return endpointUnavailable('Reverting a change')
+  const { data } = await http.get(`/audit-logs/${encodeURIComponent(id)}/revert`, { signal })
+  return data
+}
+
+/** POST /audit-logs/:id/revert { version } (the preview's) → { revertedAuditLogId, revertAuditLogId }. 409: changed since. */
+export async function revertAuditLog(id, version) {
+  if (!AUDIT_AVAILABLE) return endpointUnavailable('Reverting a change')
+  const { data } = await http.post(`/audit-logs/${encodeURIComponent(id)}/revert`, { version })
   return data
 }
